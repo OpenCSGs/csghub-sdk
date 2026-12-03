@@ -67,6 +67,29 @@ def snapshot_download(
                     'Cannot find the requested files in the cached path and outgoing'
                     ' traffic has been disabled. To enable model look-ups and downloads'
                     " online, set 'local_files_only' to False.")
+        if dry_run:
+            cached_revision = revision or DEFAULT_REVISION
+            filenames = filter_repo_objects(
+                items=[entry["Path"] for entry in cache.cached_files],
+                allow_patterns=allow_patterns,
+                ignore_patterns=ignore_patterns,
+            )
+            infos = []
+            for filename in filenames:
+                if not cache.exists(pack_repo_file_info(filename, cached_revision)):
+                    continue
+                local_path = os.path.join(cache.get_root_location(), filename)
+                infos.append(
+                    DryRunFileInfo(
+                        commit_hash=cached_revision,
+                        file_size=os.path.getsize(local_path),
+                        filename=filename,
+                        local_path=local_path,
+                        is_cached=True,
+                        will_download=False,
+                    )
+                )
+            return infos
         return cache.get_root_location()
     else:
         download_endpoint = get_endpoint(endpoint=endpoint)
