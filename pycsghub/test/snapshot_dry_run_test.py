@@ -80,6 +80,8 @@ class TestLocalSnapshotDryRun(unittest.TestCase):
                 source.write_bytes(b"{}")
                 cache.put_file({"Path": filename, "Revision": revision}, str(source))
             (local_dir / "missing.json").unlink()
+            index_path = Path(cache.cache_root_location) / cache.KEY_FILE_NAME
+            original_index = index_path.read_bytes()
 
             options = {
                 "repo_id": "test/repo",
@@ -91,8 +93,10 @@ class TestLocalSnapshotDryRun(unittest.TestCase):
                 "force_download": True,
             }
             self.assertEqual(snapshot_download(**options), str(local_dir))
+            files = snapshot_download(**options, dry_run=True)
+            self.assertEqual(index_path.read_bytes(), original_index)
             self.assertEqual(
-                snapshot_download(**options, dry_run=True),
+                files,
                 [
                     DryRunFileInfo(
                         commit_hash="test-revision",

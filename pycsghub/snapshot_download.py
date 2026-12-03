@@ -70,19 +70,26 @@ def snapshot_download(
         if dry_run:
             cached_revision = revision or DEFAULT_REVISION
             filenames = filter_repo_objects(
-                items=[entry["Path"] for entry in cache.cached_files],
+                items=(
+                    entry["Path"]
+                    for entry in cache.cached_files
+                    if entry["Revision"].startswith(cached_revision)
+                    or cached_revision.startswith(entry["Revision"])
+                ),
                 allow_patterns=allow_patterns,
                 ignore_patterns=ignore_patterns,
             )
             infos = []
             for filename in filenames:
-                if not cache.exists(pack_repo_file_info(filename, cached_revision)):
-                    continue
                 local_path = os.path.join(cache.get_root_location(), filename)
+                try:
+                    file_size = os.path.getsize(local_path)
+                except (FileNotFoundError, NotADirectoryError):
+                    continue
                 infos.append(
                     DryRunFileInfo(
                         commit_hash=cached_revision,
-                        file_size=os.path.getsize(local_path),
+                        file_size=file_size,
                         filename=filename,
                         local_path=local_path,
                         is_cached=True,
