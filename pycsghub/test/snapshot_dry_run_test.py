@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -7,7 +8,9 @@ from unittest.mock import patch
 from huggingface_hub.file_download import DryRunFileInfo
 from typer.testing import CliRunner
 
+from pycsghub.cache import ModelFileSystemCache
 from pycsghub.cli import app
+from pycsghub.snapshot_download import snapshot_download
 
 
 class TestDownloadDryRun(unittest.TestCase):
@@ -58,3 +61,52 @@ class TestDownloadDryRun(unittest.TestCase):
                 self.assertEqual(result.exit_code, 0, result.output)
                 self.assertIn("config.json", result.output)
                 self.assertIn("120", result.output)
+
+
+class TestLocalSnapshotDryRun(unittest.TestCase):
+    @patch("pycsghub.snapshot_download.http_get")
+    @patch("pycsghub.utils.get_repo_info")
+    def test_reports_cached_files_without_network(self, repo_info, http_get):
+        with TemporaryDirectory() as root:
+            local_dir = Path(root) / "out"
+            cache = ModelFileSystemCache(root, "test", "repo", local_dir=str(local_dir))
+            for filename, revision in [
+                ("config.json", "test-revision"),
+                ("weights.bin", "test-revision"),
+                ("old.json", "other-revision"),
+                ("missing.json", "test-revision"),
+            ]:
+                source = Path(root) / filename
+                source.write_bytes(b"{}")
+                cache.put_file({"Path": filename, "Revision": revision}, str(source))
+            (local_dir / "missing.json").unlink()
+            index_path = Path(cache.cache_root_location) / cache.KEY_FILE_NAME
+            original_index = index_path.read_bytes()
+
+            options = {
+                "repo_id": "test/repo",
+                "revision": "test-revision",
+                "cache_dir": root,
+                "local_dir": local_dir,
+                "local_files_only": True,
+                "allow_patterns": "*.json",
+                "force_download": True,
+            }
+            self.assertEqual(snapshot_download(**options), str(local_dir))
+            files = snapshot_download(**options, dry_run=True)
+            self.assertEqual(index_path.read_bytes(), original_index)
+            self.assertEqual(
+                files,
+                [
+                    DryRunFileInfo(
+                        commit_hash="test-revision",
+                        file_size=2,
+                        filename="config.json",
+                        local_path=str(local_dir / "config.json"),
+                        is_cached=True,
+                        will_download=False,
+                    )
+                ],
+            )
+            repo_info.assert_not_called()
+            http_get.assert_not_called()
