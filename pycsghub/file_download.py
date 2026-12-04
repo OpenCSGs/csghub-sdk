@@ -210,16 +210,12 @@ def http_get(*,
                 r = requests.get(url, headers=get_headers, stream=True,
                                  cookies=cookies, timeout=API_FILE_DOWNLOAD_TIMEOUT)
                 r.raise_for_status()
-                accept_ranges = r.headers.get('Accept-Ranges')
-                content_length = r.headers.get('Content-Length')
-                if accept_ranges == 'bytes':
-                    if downloaded_size == 0:
-                        total_content_length = int(content_length) if content_length is not None else None
-                else:
+                if downloaded_size == 0 or r.status_code != 206:
                     if downloaded_size > 0:
                         temp_file.truncate(0)
                         temp_file.seek(0)
-                        downloaded_size = temp_file.tell()
+                        downloaded_size = 0
+                    content_length = r.headers.get("Content-Length")
                     total_content_length = int(content_length) if content_length is not None else None
 
                 progress = None

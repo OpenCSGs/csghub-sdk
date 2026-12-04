@@ -59,6 +59,26 @@ def test_restart_without_range_support_has_no_hole(tmp_path):
     assert (tmp_path / "f").read_bytes() == b"ABCDEF"
 
 
+@pytest.mark.parametrize(
+    "retry_response",
+    [
+        FakeResponse(200, [b"ABCDEF"], {"Accept-Ranges": "bytes", "Content-Length": "6"}),
+        FakeResponse(206, [b"EF"], {"Content-Range": "bytes 4-5/6", "Content-Length": "2"}),
+    ],
+    ids=["range-ignored", "partial-content"],
+)
+def test_retry_uses_response_status_to_resume(tmp_path, retry_response):
+    initial_response = FakeResponse(
+        200, [b"ABCD", b"EF"], {"Accept-Ranges": "bytes", "Content-Length": "6"}, fail_after=1
+    )
+    with mock.patch.object(file_download.requests, "get", side_effect=[initial_response, retry_response]) as get:
+        file_download.http_get(url="http://x/f", local_dir=str(tmp_path), file_name="f", quiet=True)
+
+    assert get.call_count == 2
+    assert get.call_args.kwargs["headers"]["Range"] == "bytes=4-"
+    assert (tmp_path / "f").read_bytes() == b"ABCDEF"
+
+
 def test_client_error_survives_temp_file_removal_failure(tmp_path):
     response = FakeResponse(401)
     with mock.patch.object(file_download.requests, "get", return_value=response) as get:
