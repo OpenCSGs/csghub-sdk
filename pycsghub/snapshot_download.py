@@ -41,6 +41,8 @@ def snapshot_download(
 ) -> Union[str, List[DryRunFileInfo]]:
     if repo_type is None:
         repo_type = REPO_TYPE_MODEL
+    if revision is None:
+        revision = DEFAULT_REVISION
     if repo_type not in REPO_TYPES:
         raise ValueError(f"Invalid repo type: {repo_type}. Accepted repo types are: {str(REPO_TYPES)}")
     
