@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -142,3 +143,126 @@ def test_repo_type_defaults_to_model_when_omitted(tmp_path, monkeypatch):
             endpoint="http://localhost",
         )
     assert seen["repo_type"] == "model"
+
+
+def test_file_download_revision_none_local_files_only(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    _seed_cache(cache_dir, tmp_path)
+
+    result = file_download(
+        repo_id=REPO_ID,
+        file_name=FILE_NAME,
+        revision=None,
+        repo_type="model",
+        cache_dir=str(cache_dir),
+        local_files_only=True,
+    )
+
+    expected = os.path.join(str(cache_dir), "owner", "repo", FILE_NAME)
+    assert result == expected
+    assert os.path.isfile(result)
+
+
+def test_file_download_revision_none_defaults_to_main(tmp_path, monkeypatch):
+    from pycsghub import file_download as fd_module
+
+    seen_urls = []
+
+    def fake_get_repo_info(**kwargs):
+        assert kwargs["revision"] == "main"
+        return SimpleNamespace(
+            sha="abc123",
+            siblings=[SimpleNamespace(rfilename=FILE_NAME, size=5)],
+        )
+
+    def fake_http_get(*, url, local_dir, file_name, **kwargs):
+        seen_urls.append(url)
+        dest = os.path.join(local_dir, file_name)
+        with open(dest, "w") as f:
+            f.write("hello")
+
+    monkeypatch.setattr(fd_module.utils, "get_repo_info", fake_get_repo_info)
+    monkeypatch.setattr(fd_module, "http_get", fake_http_get)
+
+    cache_dir = tmp_path / "cache"
+    result = file_download(
+        repo_id=REPO_ID,
+        file_name=FILE_NAME,
+        revision=None,
+        cache_dir=str(cache_dir),
+        endpoint="http://localhost",
+    )
+
+    assert os.path.isfile(result)
+    assert len(seen_urls) == 1
+    assert "/resolve/main/" in seen_urls[0]
+
+
+def test_snapshot_download_revision_none_defaults_to_main(tmp_path, monkeypatch):
+    from pycsghub import snapshot_download as sd_module
+
+    seen_urls = []
+
+    def fake_get_repo_info(repo_id, **kwargs):
+        assert kwargs["revision"] == "main"
+        return SimpleNamespace(
+            sha="abc123",
+            siblings=[SimpleNamespace(rfilename=FILE_NAME, size=5)],
+        )
+
+    def fake_http_get(*, url, local_dir, file_name, **kwargs):
+        seen_urls.append(url)
+        dest = os.path.join(local_dir, file_name)
+        with open(dest, "w") as f:
+            f.write("hello")
+
+    monkeypatch.setattr(sd_module.utils, "get_repo_info", fake_get_repo_info)
+    monkeypatch.setattr(sd_module, "http_get", fake_http_get)
+
+    cache_dir = tmp_path / "cache"
+    local_dir = tmp_path / "local"
+    result = snapshot_download(
+        repo_id=REPO_ID,
+        revision=None,
+        cache_dir=str(cache_dir),
+        local_dir=str(local_dir),
+        endpoint="http://localhost",
+        max_workers=1,
+    )
+
+    assert result == str(local_dir)
+    assert os.path.isfile(os.path.join(result, FILE_NAME))
+    assert len(seen_urls) == 1
+    assert "/resolve/main/" in seen_urls[0]
+
+
+def test_snapshot_download_revision_none_dry_run(tmp_path, monkeypatch):
+    from pycsghub import snapshot_download as sd_module
+
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    _seed_cache(cache_dir, tmp_path)
+
+    def fake_get_repo_info(repo_id, **kwargs):
+        assert kwargs["revision"] == "main"
+        return SimpleNamespace(
+            sha="abc123",
+            siblings=[SimpleNamespace(rfilename=FILE_NAME, size=5)],
+        )
+
+    monkeypatch.setattr(sd_module.utils, "get_repo_info", fake_get_repo_info)
+
+    infos = snapshot_download(
+        repo_id=REPO_ID,
+        revision=None,
+        cache_dir=str(cache_dir),
+        local_dir=str(cache_dir / "owner" / "repo"),
+        endpoint="http://localhost",
+        dry_run=True,
+    )
+
+    assert len(infos) == 1
+    assert infos[0].filename == FILE_NAME
+    assert infos[0].is_cached is True
+    assert infos[0].will_download is False
