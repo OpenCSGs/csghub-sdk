@@ -8,6 +8,7 @@ from huggingface_hub.file_download import DryRunFileInfo
 from huggingface_hub.utils import filter_repo_objects
 
 from pycsghub.commit_ops import build_payload, CommitOperationAdd, CommitOperationDelete
+from pycsghub.constants import DEFAULT_REVISION
 from pycsghub.csghub_api import CsgHubApi
 from pycsghub.file_download import file_download as csghub_file_download
 from pycsghub.snapshot_download import snapshot_download as csghub_snapshot_download
@@ -191,6 +192,8 @@ class CsghubApi:
         create_pr: Optional[bool] = None,
         parent_commit: Optional[str] = None,
     ) -> dict:
+        if revision is None:
+            revision = DEFAULT_REVISION
         return repo.upload_files(
             repo_id=repo_id,
             repo_type=repo_type,
@@ -217,6 +220,8 @@ class CsghubApi:
         create_pr: Optional[bool] = None,
         parent_commit: Optional[str] = None,
     ) -> dict:
+        if revision is None:
+            revision = DEFAULT_REVISION
         return repo.upload_folder(
             repo_id=repo_id, 
             repo_type=repo_type,
