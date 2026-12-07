@@ -66,6 +66,8 @@ def file_download(
 ) -> Union[str, DryRunFileInfo]:
     if repo_type is None:
         repo_type = REPO_TYPE_MODEL
+    if revision is None:
+        revision = DEFAULT_REVISION
     if cache_dir is None:
         cache_dir = get_cache_dir(repo_type=repo_type)
     if isinstance(cache_dir, Path):
