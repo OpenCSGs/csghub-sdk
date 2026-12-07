@@ -2,11 +2,27 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 from shutil import move, rmtree
 from typing import Dict, Union
 
 logger = logging.getLogger(__name__)
+
+_COMMIT_HASH_PATTERN = re.compile(r'[0-9a-f]{7,64}')
+
+
+def is_same_revision(cached_revision: str, revision: str) -> bool:
+    """Check whether two revisions refer to the same cached content.
+
+    Branch and tag names must match exactly. Only commit hashes may be abbreviated.
+    """
+    if cached_revision == revision:
+        return True
+    if not (_COMMIT_HASH_PATTERN.fullmatch(cached_revision) and _COMMIT_HASH_PATTERN.fullmatch(revision)):
+        return False
+    return cached_revision.startswith(revision) or revision.startswith(cached_revision)
+
 
 class FileSystemCache(object):
     KEY_FILE_NAME = '.msc'
@@ -220,7 +236,7 @@ class ModelFileSystemCache(FileSystemCache):
         """
         for cached_file in self.cached_files:
             if file_path == cached_file['Path'] and \
-               (cached_file['Revision'].startswith(commit_id) or commit_id.startswith(cached_file['Revision'])):
+               is_same_revision(cached_file['Revision'], commit_id):
                 cached_file_path = os.path.join(self.cache_root_location,
                                                 cached_file['Path'])
                 if os.path.exists(cached_file_path):
@@ -271,9 +287,7 @@ class ModelFileSystemCache(FileSystemCache):
         key = self.__get_cache_key(model_file_info)
         is_exists = False
         for cached_key in self.cached_files:
-            if cached_key['Path'] == key['Path'] and (
-                    cached_key['Revision'].startswith(key['Revision'])
-                    or key['Revision'].startswith(cached_key['Revision'])):
+            if cached_key['Path'] == key['Path'] and is_same_revision(cached_key['Revision'], key['Revision']):
                 is_exists = True
                 break
         file_path = os.path.join(self.cache_root_location, model_file_info['Path'])
