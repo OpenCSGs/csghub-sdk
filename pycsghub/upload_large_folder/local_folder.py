@@ -126,6 +126,8 @@ def read_upload_metadata(local_dir: Path, filename: str) -> LocalUploadFileMetad
                     paths.metadata_path.unlink()
                 except Exception as e:
                     logger.warning(f"could not remove corrupted metadata file {paths.metadata_path}: {e}")
+                # corrupted metadata => we don't know anything except its size
+                return LocalUploadFileMetadata(size=paths.file_path.stat().st_size)
 
             if (
                 metadata.timestamp is not None

@@ -121,3 +121,14 @@ def test_preupload_failure_records_and_clears_cache(monkeypatch, tmp_path):
     cached = read_upload_metadata(tmp_path, REL_PATH)
     assert cached.lfs_uploaded_ids is None
     assert cached.lfs_upload_id is None
+
+
+@pytest.mark.parametrize("content", ["", "[DEFAULT]\ntimestamp=1.0\n", "garbage"])
+def test_corrupted_metadata_is_removed_and_ignored(tmp_path, content):
+    paths, _ = _make_item(tmp_path)
+    paths.metadata_path.write_text(content, encoding="utf-8")
+
+    metadata = read_upload_metadata(tmp_path, REL_PATH)
+
+    assert metadata == LocalUploadFileMetadata(size=64)
+    assert not paths.metadata_path.exists()
