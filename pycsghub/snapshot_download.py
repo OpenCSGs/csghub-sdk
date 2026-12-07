@@ -9,7 +9,7 @@ from huggingface_hub.file_download import DryRunFileInfo
 from huggingface_hub.utils import filter_repo_objects
 
 from pycsghub import utils
-from pycsghub.cache import ModelFileSystemCache
+from pycsghub.cache import ModelFileSystemCache, is_same_revision
 from pycsghub.constants import DEFAULT_REVISION, REPO_TYPE_MODEL, REPO_TYPES
 from pycsghub.errors import NotSupportError
 from pycsghub.file_download import http_get
@@ -75,8 +75,7 @@ def snapshot_download(
                 items=(
                     entry["Path"]
                     for entry in cache.cached_files
-                    if entry["Revision"].startswith(cached_revision)
-                    or cached_revision.startswith(entry["Revision"])
+                    if is_same_revision(entry["Revision"], cached_revision)
                 ),
                 allow_patterns=allow_patterns,
                 ignore_patterns=ignore_patterns,
