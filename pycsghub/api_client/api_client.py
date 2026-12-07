@@ -231,4 +231,6 @@ class CsghubApi:
             endpoint=self._endpoint,
             token=self._token,
             user_name=self._user_name,
+            allow_patterns=allow_patterns,
+            ignore_patterns=ignore_patterns,
         )
