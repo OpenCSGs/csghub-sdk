@@ -20,6 +20,7 @@ from pycsghub.utils import (build_csg_headers,
                             get_endpoint,
                             get_repo_url_prefix,
                             get_repo_git_prefix)
+from pycsghub.upload_large_folder.path import filter_repo_objects
 import logging
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,8 @@ class Repository:
         cover_image_url: Optional[str] = "",
         commit_message: Optional[str] = "commit files to CSGHub",
         delete_patterns: Optional[Union[str, List[str]]] = None,
+        allow_patterns: Optional[Union[str, List[str]]] = None,
+        ignore_patterns: Optional[Union[str, List[str]]] = None,
     ):
         self.repo_id = repo_id
         self.upload_path = upload_path
@@ -88,6 +91,8 @@ class Repository:
         self.cover_image_url = cover_image_url
         self.commit_message = commit_message or "commit files to CSGHub"
         self.delete_patterns = delete_patterns
+        self.allow_patterns = allow_patterns
+        self.ignore_patterns = ignore_patterns
 
     def get_url_prefix(self):
         return get_repo_url_prefix(repo_type=self.repo_type)
@@ -134,20 +139,52 @@ class Repository:
         if not os.path.exists(destination_path):
             os.makedirs(destination_path, exist_ok=True)
         
-        for item in os.listdir(destination_path):
-            item_path = os.path.join(destination_path, item)
-            if item != GIT_HIDDEN_DIR and item != GIT_ATTRIBUTES_FILE:
-                if os.path.isfile(item_path):
-                    os.remove(item_path)
-                elif os.path.isdir(item_path):
-                    shutil.rmtree(item_path)
+        if self.allow_patterns or self.ignore_patterns:
+            self.remove_selected_files(destination_path)
+        else:
+            for item in os.listdir(destination_path):
+                item_path = os.path.join(destination_path, item)
+                if item != GIT_HIDDEN_DIR and item != GIT_ATTRIBUTES_FILE:
+                    if os.path.isfile(item_path):
+                        os.remove(item_path)
+                    elif os.path.isdir(item_path):
+                        shutil.rmtree(item_path)
                     
         if os.path.isfile(self.upload_path):
             shutil.copyfile(self.upload_path, destination_path)
         else:
-            shutil.copytree(from_path, destination_path, dirs_exist_ok=True, ignore=ignore_folders)
+            def ignore(folder, contents):
+                ignored = ignore_folders(folder, contents)
+                for item in contents:
+                    path = os.path.join(folder, item)
+                    if not os.path.isdir(path) and not self.is_selected(path, from_path):
+                        ignored.append(item)
+                return ignored
+
+            shutil.copytree(from_path, destination_path, dirs_exist_ok=True, ignore=ignore)
 
         return git_cmd_workdir
+
+    def is_selected(self, path: str, root: str) -> bool:
+        relative_path = Path(os.path.relpath(path, root)).as_posix()
+        return any(filter_repo_objects(
+            [relative_path],
+            allow_patterns=self.allow_patterns or None,
+            ignore_patterns=self.ignore_patterns,
+        ))
+
+    def remove_selected_files(self, destination_path: str) -> None:
+        # Files outside the patterns are not part of this upload, so keep them.
+        for root, dirs, files in os.walk(destination_path):
+            if GIT_HIDDEN_DIR in dirs:
+                dirs.remove(GIT_HIDDEN_DIR)
+            for name in files:
+                path = os.path.join(root, name)
+                if path == os.path.join(destination_path, GIT_ATTRIBUTES_FILE):
+                    continue
+                if self.is_selected(path, destination_path):
+                    logger.debug(f"Replacing file {path} matched by the upload patterns.")
+                    os.remove(path)
 
     def apply_deletions(self, work_dir: str) -> None:
         if not self.delete_patterns:

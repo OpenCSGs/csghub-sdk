@@ -64,6 +64,8 @@ def upload_folder(
         user_name: Optional[str] = "",
         token: Optional[str] = None,
         auto_create: Optional[bool] = True,
+        allow_patterns: Optional[Union[List[str], str]] = None,
+        ignore_patterns: Optional[Union[List[str], str]] = None,
     ):
     r = Repository(
         repo_id=repo_id,
@@ -79,6 +81,8 @@ def upload_folder(
         user_name=user_name,
         token=get_token_to_send(token),
         auto_create=auto_create,
+        allow_patterns=allow_patterns,
+        ignore_patterns=ignore_patterns,
     )
     r.upload()
     
