@@ -2,6 +2,7 @@ import pytest
 import requests
 
 from pycsghub.upload_large_folder import slices, workers
+from pycsghub.upload_large_folder import main as upload_main
 from pycsghub.upload_large_folder.consts import LFS_COMPLETE_MAX_FAILURES, REPO_LFS_TYPE
 from pycsghub.upload_large_folder.local_folder import (
     LocalUploadFileMetadata,
@@ -132,3 +133,57 @@ def test_corrupted_metadata_is_removed_and_ignored(tmp_path, content):
 
     assert metadata == LocalUploadFileMetadata(size=64)
     assert not paths.metadata_path.exists()
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"repo_id": "owner/b"},
+        {"revision": "dev"},
+        {"repo_type": "dataset"},
+        {"endpoint": "https://other.example.test"},
+    ],
+)
+def test_resume_progress_is_kept_per_destination(tmp_path, monkeypatch, changed):
+    (tmp_path / REL_PATH).write_bytes(b"x" * 64)
+    seen = []
+
+    class _Stop(Exception):
+        pass
+
+    def fake_status(items):
+        paths, metadata = items[0]
+        seen.append(metadata.is_committed)
+        # leave the upload interrupted after this file has been committed
+        metadata.upload_mode = REPO_LFS_TYPE
+        metadata.is_uploaded = True
+        metadata.is_committed = True
+        metadata.save(paths)
+        raise _Stop
+
+    monkeypatch.setattr(upload_main, "create_repo", lambda **kwargs: None)
+    monkeypatch.setattr(upload_main, "LargeUploadStatus", fake_status)
+
+    def upload(**overrides):
+        kwargs = {
+            "repo_id": "owner/a",
+            "local_path": str(tmp_path),
+            "repo_type": "model",
+            "revision": "main",
+            "endpoint": "https://example.test",
+            "token": "token",
+            "allow_patterns": None,
+            "ignore_patterns": None,
+            "num_workers": 1,
+            "print_report": False,
+            "print_report_every": 60,
+        }
+        kwargs.update(overrides)
+        with pytest.raises(_Stop):
+            upload_main.upload_large_folder_internal(**kwargs)
+
+    upload()
+    upload(**changed)
+    upload()
+
+    assert seen == [False, False, True]

@@ -10,7 +10,7 @@ from pycsghub.utils import check_repo_type
 from pycsghub.constants import REPO_TYPE_MODEL, REPO_TYPE_DATASET, REPO_TYPE_SPACE, REPO_TYPE_CODE, REPO_TYPE_MCPSERVER, REPO_TYPE_SKILL
 from pycsghub.utils import get_endpoint
 from .path import filter_repo_objects
-from .local_folder import get_local_upload_paths, read_upload_metadata
+from .local_folder import get_local_upload_paths, get_upload_target, read_upload_metadata
 from .workers import _worker_job
 from .status import LargeUploadStatus
 from .consts import DEFAULT_IGNORE_PATTERNS
@@ -65,10 +65,11 @@ def upload_large_folder_internal(
             ignore_patterns=ignore_patterns,
         )
         
-        paths_list = [get_local_upload_paths(folder_path, relpath) for relpath in filtered_paths_list]
+        target = get_upload_target(api_endpoint, repo_type, repo_id, revision)
+        paths_list = [get_local_upload_paths(folder_path, relpath, target) for relpath in filtered_paths_list]
         
         items = [
-            (paths, read_upload_metadata(folder_path, paths.path_in_repo))
+            (paths, read_upload_metadata(folder_path, paths.path_in_repo, target))
             for paths in tqdm(paths_list, desc=f"recovering from cache metadata from {folder_path}/f{cache_path}")
         ]
         

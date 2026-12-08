@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import os
 import time
@@ -79,8 +80,8 @@ class LocalUploadFileMetadata:
             save_properties(paths.metadata_path, metadata)
             self.timestamp = new_timestamp
 
-def read_upload_metadata(local_dir: Path, filename: str) -> LocalUploadFileMetadata:
-    paths = get_local_upload_paths(local_dir, filename)
+def read_upload_metadata(local_dir: Path, filename: str, target: str = "") -> LocalUploadFileMetadata:
+    paths = get_local_upload_paths(local_dir, filename, target)
     with WeakFileLock(paths.lock_path):
         if paths.metadata_path.exists():
             try:
@@ -161,7 +162,13 @@ def save_properties(file_path: str, data: dict) -> None:
     with open(file_path, 'w', encoding='utf-8') as f:
         config.write(f, space_around_delimiters=False)
 
-def get_local_upload_paths(local_dir: Path, filename: str) -> LocalUploadFilePaths:
+def get_upload_target(endpoint: str, repo_type: str, repo_id: str, revision: str) -> str:
+    """Key that keeps the upload progress of one destination apart from the others."""
+    target = "\n".join([endpoint, repo_type, repo_id, revision])
+    return hashlib.sha256(target.encode("utf-8")).hexdigest()[:16]
+
+
+def get_local_upload_paths(local_dir: Path, filename: str, target: str = "") -> LocalUploadFilePaths:
     sanitized_filename = os.path.join(*filename.split("/"))
     if os.name == "nt":
         if sanitized_filename.startswith("..\\") or "\\..\\" in sanitized_filename:
@@ -170,7 +177,7 @@ def get_local_upload_paths(local_dir: Path, filename: str) -> LocalUploadFilePat
                 " owner to rename this file."
             )
     file_path = local_dir / sanitized_filename
-    metadata_path = csghub_dir(local_dir) / "upload" / f"{sanitized_filename}.metadata"
+    metadata_path = csghub_dir(local_dir) / "upload" / target / f"{sanitized_filename}.metadata"
     lock_path = metadata_path.with_suffix(".lock")
 
     # Some Windows versions do not allow for paths longer than 255 characters.
