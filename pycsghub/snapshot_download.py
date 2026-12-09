@@ -131,7 +131,7 @@ def snapshot_download(
             infos = []
             sizes = {sibling.rfilename: sibling.size or 0 for sibling in repo_info.siblings}
             for filename in repo_files:
-                cached = cache.exists(pack_repo_file_info(filename, revision))
+                cached = cache.exists(pack_repo_file_info(filename, revision, commit_sha=repo_info.sha))
                 infos.append(DryRunFileInfo(
                     commit_hash=repo_info.sha,
                     file_size=sizes[filename],
@@ -144,7 +144,7 @@ def snapshot_download(
         
         with tempfile.TemporaryDirectory(dir=temporary_cache_dir) as temp_cache_dir:
             def _download_one(repo_file: str):
-                repo_file_info = pack_repo_file_info(repo_file, revision)
+                repo_file_info = pack_repo_file_info(repo_file, revision, commit_sha=repo_info.sha)
                 if not force_download and cache.exists(repo_file_info):
                     file_name = os.path.basename(repo_file_info['Path'])
                     logger.info(f"File {file_name} already in '{cache.get_root_location()}', skip downloading!")
@@ -153,7 +153,7 @@ def snapshot_download(
                         repo_id=repo_id,
                         file_path=repo_file,
                         repo_type=repo_type,
-                        revision=revision,
+                        revision=repo_info.sha,
                         endpoint=download_endpoint,
                         source=source)
                 logger.debug(f"Downloading {repo_file} from {url}")
