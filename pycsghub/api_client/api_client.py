@@ -202,6 +202,7 @@ class CsghubApi:
             revision=revision,
             endpoint=self._endpoint,
             token=self._token,
+            commit_message=commit_message,
         )
     
     def upload_folder(
@@ -231,6 +232,8 @@ class CsghubApi:
             endpoint=self._endpoint,
             token=self._token,
             user_name=self._user_name,
+            commit_message=commit_message,
+            delete_patterns=delete_patterns,
             allow_patterns=allow_patterns,
             ignore_patterns=ignore_patterns,
         )

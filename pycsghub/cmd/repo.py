@@ -38,7 +38,8 @@ def upload_files(
         path_in_repo: Optional[str] = "",
         revision: Optional[str] = DEFAULT_REVISION,
         endpoint: Optional[str] = None,
-        token: Optional[str] = None
+        token: Optional[str] = None,
+        commit_message: Optional[str] = None,
     ):
     http_upload_file(
         repo_id=repo_id,
@@ -48,6 +49,7 @@ def upload_files(
         revision=revision,
         endpoint=endpoint,
         token=token,
+        commit_message=commit_message,
     )
 
 def upload_folder(
@@ -64,6 +66,8 @@ def upload_folder(
         user_name: Optional[str] = "",
         token: Optional[str] = None,
         auto_create: Optional[bool] = True,
+        commit_message: Optional[str] = None,
+        delete_patterns: Optional[Union[List[str], str]] = None,
         allow_patterns: Optional[Union[List[str], str]] = None,
         ignore_patterns: Optional[Union[List[str], str]] = None,
     ):
@@ -81,6 +85,8 @@ def upload_folder(
         user_name=user_name,
         token=get_token_to_send(token),
         auto_create=auto_create,
+        commit_message=commit_message,
+        delete_patterns=delete_patterns,
         allow_patterns=allow_patterns,
         ignore_patterns=ignore_patterns,
     )
