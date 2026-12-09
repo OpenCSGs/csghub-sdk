@@ -588,10 +588,12 @@ def compute_hash(file_path) -> str:
     return sha256_hash.hexdigest()
 
 
-def pack_repo_file_info(repo_file_path,
-                        revision) -> Dict[str, str]:
-    repo_file_info = {'Path': repo_file_path,
-                      'Revision': revision}
+def pack_repo_file_info(
+    repo_file_path: str, revision: str, *, commit_sha: Optional[str] = None
+) -> Dict[str, str]:
+    repo_file_info = {'Path': repo_file_path, 'Revision': revision}
+    if commit_sha is not None:
+        repo_file_info['CommitSHA'] = commit_sha
     return repo_file_info
 
 def print_download_result(res):
