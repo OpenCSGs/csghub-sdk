@@ -257,7 +257,7 @@ class ModelFileSystemCache(FileSystemCache):
         """
         cache_key = self.__get_cache_key(model_file_info)
         for cached_file in self.cached_files:
-            if cached_file == cache_key:
+            if all(cached_file.get(field) == value for field, value in cache_key.items()):
                 orig_path = os.path.join(self.cache_root_location,
                                          cached_file['Path'])
                 if os.path.exists(orig_path):
@@ -271,9 +271,22 @@ class ModelFileSystemCache(FileSystemCache):
     def __get_cache_key(self, model_file_info):
         cache_key = {
             'Path': model_file_info['Path'],
-            'Revision': model_file_info['Revision'],  # commit id
+            'Revision': model_file_info['Revision'],
         }
+        if 'CommitSHA' in model_file_info:
+            cache_key['CommitSHA'] = model_file_info['CommitSHA']
         return cache_key
+
+    @staticmethod
+    def __matches_cache_key(cached_key, requested_key):
+        return (
+            cached_key['Path'] == requested_key['Path']
+            and is_same_revision(cached_key['Revision'], requested_key['Revision'])
+            and (
+                'CommitSHA' not in requested_key
+                or cached_key.get('CommitSHA') == requested_key['CommitSHA']
+            )
+        )
 
     def exists(self, model_file_info):
         """Check the file is cached or not.
@@ -285,19 +298,13 @@ class ModelFileSystemCache(FileSystemCache):
             bool: If exists return True otherwise False
         """
         key = self.__get_cache_key(model_file_info)
-        is_exists = False
+        file_path = os.path.join(self.get_root_location(), key['Path'])
         for cached_key in self.cached_files:
-            if cached_key['Path'] == key['Path'] and is_same_revision(cached_key['Revision'], key['Revision']):
-                is_exists = True
+            if self.__matches_cache_key(cached_key, key):
+                if os.path.exists(file_path):
+                    return True
+                self.remove_key(cached_key)
                 break
-        file_path = os.path.join(self.cache_root_location, model_file_info['Path'])
-        if self.local_dir is not None:
-            file_path = os.path.join(self.local_dir, model_file_info['Path'])
-        if is_exists:
-            if os.path.exists(file_path):
-                return True
-            else:
-                self.remove_key(model_file_info)  # someone may manual delete the file
         return False
 
     def remove_if_exists(self, model_file_info):
