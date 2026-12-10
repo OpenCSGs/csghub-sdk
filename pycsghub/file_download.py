@@ -138,7 +138,7 @@ def file_download(
         if file_name not in model_files:
             raise InvalidParameter('file {} not in repo {}'.format(file_name, repo_id))
 
-        repo_file_info = pack_repo_file_info(file_name, revision)
+        repo_file_info = pack_repo_file_info(file_name, revision, commit_sha=repo_info.sha)
         if dry_run:
             cached = cache.exists(repo_file_info)
             sibling = next(sibling for sibling in repo_info.siblings if sibling.rfilename == file_name)
@@ -157,7 +157,7 @@ def file_download(
                 url = get_file_download_url(
                     repo_id=repo_id,
                     file_path=file_name,
-                    revision=revision,
+                    revision=repo_info.sha,
                     endpoint=download_endpoint,
                     repo_type=repo_type,
                     source=source)

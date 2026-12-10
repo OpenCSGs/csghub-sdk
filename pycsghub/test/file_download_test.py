@@ -172,7 +172,7 @@ def test_file_download_revision_none_defaults_to_main(tmp_path, monkeypatch):
     def fake_get_repo_info(**kwargs):
         assert kwargs["revision"] == "main"
         return SimpleNamespace(
-            sha="abc123",
+            sha="a" * 40,
             siblings=[SimpleNamespace(rfilename=FILE_NAME, size=5)],
         )
 
@@ -196,7 +196,7 @@ def test_file_download_revision_none_defaults_to_main(tmp_path, monkeypatch):
 
     assert os.path.isfile(result)
     assert len(seen_urls) == 1
-    assert "/resolve/main/" in seen_urls[0]
+    assert f"/resolve/{'a' * 40}/" in seen_urls[0]
 
 
 def test_snapshot_download_revision_none_defaults_to_main(tmp_path, monkeypatch):
@@ -207,7 +207,7 @@ def test_snapshot_download_revision_none_defaults_to_main(tmp_path, monkeypatch)
     def fake_get_repo_info(repo_id, **kwargs):
         assert kwargs["revision"] == "main"
         return SimpleNamespace(
-            sha="abc123",
+            sha="a" * 40,
             siblings=[SimpleNamespace(rfilename=FILE_NAME, size=5)],
         )
 
@@ -234,7 +234,7 @@ def test_snapshot_download_revision_none_defaults_to_main(tmp_path, monkeypatch)
     assert result == str(local_dir)
     assert os.path.isfile(os.path.join(result, FILE_NAME))
     assert len(seen_urls) == 1
-    assert "/resolve/main/" in seen_urls[0]
+    assert f"/resolve/{'a' * 40}/" in seen_urls[0]
 
 
 def test_snapshot_download_revision_none_dry_run(tmp_path, monkeypatch):
@@ -242,12 +242,15 @@ def test_snapshot_download_revision_none_dry_run(tmp_path, monkeypatch):
 
     cache_dir = tmp_path / "cache"
     cache_dir.mkdir()
-    _seed_cache(cache_dir, tmp_path)
+    cache = ModelFileSystemCache(str(cache_dir), "owner", "repo")
+    source = tmp_path / "source"
+    source.write_text("hello")
+    cache.put_file(pack_repo_file_info(FILE_NAME, "main", commit_sha="a" * 40), str(source))
 
     def fake_get_repo_info(repo_id, **kwargs):
         assert kwargs["revision"] == "main"
         return SimpleNamespace(
-            sha="abc123",
+            sha="a" * 40,
             siblings=[SimpleNamespace(rfilename=FILE_NAME, size=5)],
         )
 
