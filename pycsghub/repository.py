@@ -423,16 +423,21 @@ class Repository:
     
     def list_deleted_files(self, work_dir: str) -> List[str]:
         try:
-            git_status = self.run_subprocess("git status -s", work_dir).stdout.strip()
+            # -z keeps paths unquoted, so names with spaces come through intact
+            git_status = self.run_subprocess("git status -s -z".split(), work_dir).stdout
         except subprocess.CalledProcessError as exc:
             raise EnvironmentError(exc.stderr)
 
-        if len(git_status) == 0:
-            return []
-
-        modified_files_statuses = [status.strip() for status in git_status.split("\n")]
-        deleted_files_statuses = [status for status in modified_files_statuses if "D" in status.split()[0]]
-        deleted_files = [status.split()[-1].strip() for status in deleted_files_statuses]
+        deleted_files = []
+        entries = iter(git_status.split("\0"))
+        for entry in entries:
+            if not entry:
+                continue
+            status, path = entry[:2], entry[3:]
+            if "R" in status or "C" in status:
+                next(entries)  # renames and copies are followed by the source path
+            if "D" in status:
+                deleted_files.append(path)
         return deleted_files
 
     def lfs_track(self, work_dir: str, patterns: Union[str, List[str]], filename: bool = False):
@@ -440,10 +445,8 @@ class Repository:
             patterns = [patterns]
         try:
             for pattern in patterns:
-                self.run_subprocess(
-                    f"git lfs track {'--filename' if filename else ''} {pattern}",
-                    work_dir,
-                )
+                options = ["--filename"] if filename else []
+                self.run_subprocess(["git", "lfs", "track", *options, pattern], work_dir)
         except subprocess.CalledProcessError as exc:
             raise EnvironmentError(exc.stderr)
 
