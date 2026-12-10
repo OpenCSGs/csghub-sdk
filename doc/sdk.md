@@ -204,3 +204,51 @@ csghub-cli sandbox health my-sandbox -k YOUR_TOKEN
 ```
 
 For a full `SandboxCreateRequest` body, pass `--spec path/to/spec.json` instead of `--image` / `--name` (`--spec` takes precedence and ignores `--image` / `--name`). Lifecycle commands print JSON; `exec` streams lines to stdout (exit code 1 if any line starts with `ERROR:`); `upload` prints the JSON response message; `health` prints `ok` on success.
+
+### Account self-service: whoami and personal access tokens
+
+`pycsghub.account` (also re-exported from `pycsghub`) exposes the account behind a token and the full personal access token lifecycle. `username` is optional for token operations: when omitted, it is resolved with `whoami()` first. An invalid, expired, or missing token raises `pycsghub.errors.AuthenticationError`; other HTTP failures raise `pycsghub.errors.RequestError`.
+
+```python
+from pycsghub import (
+    create_access_token,
+    delete_access_token,
+    list_access_tokens,
+    refresh_access_token,
+    set_access_token_status,
+    update_access_token,
+    whoami,
+)
+
+token = "your_access_token"
+endpoint = "https://hub.opencsg.com"
+
+info = whoami(token=token, endpoint=endpoint)
+print(info["name"])
+
+# The full secret is returned only once; save it immediately.
+secret = create_access_token(
+    "ci-upload",
+    token=token,
+    endpoint=endpoint,
+    expired_at="2027-01-01T00:00:00Z",  # omit or pass None for no expiration
+)
+print(secret["token"])
+
+tokens = list_access_tokens(token=token, endpoint=endpoint)
+token_id = tokens[0]["id"]
+
+update_access_token(token_id, name="ci-upload-renamed", token=token, endpoint=endpoint)
+update_access_token(token_id, expired_at=None, token=token, endpoint=endpoint)  # clear expiry
+set_access_token_status(token_id, active=False, token=token, endpoint=endpoint)  # disable
+set_access_token_status(token_id, active=True, token=token, endpoint=endpoint)   # enable
+
+# Rotation returns a new secret and invalidates the old one immediately.
+rotated = refresh_access_token(token_id, token=token, endpoint=endpoint)
+print(rotated["token"])
+
+delete_access_token(token_id, token=token, endpoint=endpoint)
+```
+
+All functions accept `username=` to skip the `whoami()` lookup when the account name is already known.
+

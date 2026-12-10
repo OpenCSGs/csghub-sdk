@@ -79,6 +79,29 @@ csghub-cli version
 
 # print csghub-cli environment for debug or report issue with `csghub-cli env`
 csghub-cli env
+
+# show the account that the current token belongs to
+csghub-cli whoami
+
+# list personal access tokens (secrets are masked)
+csghub-cli tokens list
+
+# create a token; copy the printed secret immediately because it is shown only once
+csghub-cli tokens create ci-upload --expires-at 2027-01-01T00:00:00Z
+
+# rename a token, or change / clear its expiration
+csghub-cli tokens update 12 --name ci-upload-renamed
+csghub-cli tokens update 12 --expires-at 2028-01-01T00:00:00Z
+csghub-cli tokens update 12 --clear-expiration
+
+# disable, enable, rotate, or revoke a token
+csghub-cli tokens disable 12
+csghub-cli tokens enable 12
+csghub-cli tokens refresh 12
+csghub-cli tokens revoke 12
+
+# every account subcommand supports --help and accepts -k/--token plus -e/--endpoint
+csghub-cli tokens create --help
 ```
 
 ### Example for Window Powershell
@@ -97,6 +120,8 @@ csghub-cli download wanghh2000/data-refine2 -t dataset
 ```
 
 Notes: 
+- `csghub-cli whoami` and the `csghub-cli tokens` subcommands use the same token resolution as the rest of the CLI (`-k` / `--token`, then `CSGHUB_TOKEN`, then the token file). Token operations resolve the account name with `whoami()` unless `-u` / `--username` is provided.
+- `csghub-cli tokens create` and `csghub-cli tokens refresh` print the full secret to stdout exactly once; save it immediately. `revoke` is an alias of `delete`.
 - `csghub-cli upload` will create repo and its branch if they do not exist. The default branch is `main`. If you want to upload to a specific branch, you can use the `--revision` option. If the branch does not exist, it will be created. If the branch already exists, the files will be uploaded to that branch. 
 - `csghub-cli upload` has a limitation of the file size to 4GB. If you need to upload larger files, you can use the `csghub-cli upload-large-folder` command.
 

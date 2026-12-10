@@ -12,6 +12,7 @@ dotenv.load_dotenv()
 from huggingface_hub.utils import disable_progress_bars, enable_progress_bars
 from typing_extensions import Annotated
 
+from pycsghub.cmd import account as account_cmd
 from pycsghub.cmd import finetune, inference, sandbox, system
 from pycsghub.cmd.repo_types import RepoType
 from pycsghub.constants import DEFAULT_CSGHUB_DOMAIN, DEFAULT_REVISION, REPO_SOURCE_CSG
@@ -345,6 +346,105 @@ def lfs_multipart_upload():
 @app.command(name="env", help="Print information about the environment.")
 def env():
     system.env()
+
+@app.command(name="whoami", help="Show the account that the current token belongs to.")
+def whoami(
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+):
+    account_cmd.whoami(token=token, endpoint=endpoint)
+
+tokens_app = typer.Typer(
+    no_args_is_help=True,
+    help="Manage personal access tokens on OpenCSG Hub",
+)
+app.add_typer(tokens_app, name="tokens")
+
+TOKEN_USERNAME_OPTION = typer.Option("-u", "--username", help="Account name; defaults to the token owner resolved by whoami.")
+TOKEN_EXPIRES_OPTION = typer.Option("--expires-at", help="Expiration time in ISO 8601 (e.g. 2027-01-01T00:00:00Z); default never expires.")
+
+@tokens_app.command(name="list", help="List personal access tokens (secrets are masked).", no_args_is_help=True)
+def tokens_list(
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+):
+    account_cmd.list_tokens(token=token, endpoint=endpoint, username=username)
+
+@tokens_app.command(name="create", help="Create a personal access token; the secret is shown only once.", no_args_is_help=True)
+def tokens_create(
+    name: Annotated[str, typer.Argument(help="Token name, e.g. ci-upload.")],
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+    expires_at: Annotated[Optional[str], TOKEN_EXPIRES_OPTION] = None,
+):
+    account_cmd.create(name, token=token, endpoint=endpoint, username=username, expires_at=expires_at)
+
+@tokens_app.command(name="update", help="Update a token's name or expiration.", no_args_is_help=True)
+def tokens_update(
+    token_id: Annotated[str, typer.Argument(help="ID of the token to update.")],
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+    name: Annotated[Optional[str], typer.Option("--name", help="New token name.")] = None,
+    expires_at: Annotated[Optional[str], TOKEN_EXPIRES_OPTION] = None,
+    clear_expiration: Annotated[bool, typer.Option("--clear-expiration", help="Remove the expiration so the token never expires.")] = False,
+):
+    account_cmd.update(
+        token_id,
+        token=token,
+        endpoint=endpoint,
+        username=username,
+        name=name,
+        expires_at=expires_at,
+        clear_expiration=clear_expiration,
+    )
+
+@tokens_app.command(name="enable", help="Enable a personal access token.", no_args_is_help=True)
+def tokens_enable(
+    token_id: Annotated[str, typer.Argument(help="ID of the token to enable.")],
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+):
+    account_cmd.set_status(token_id, True, token=token, endpoint=endpoint, username=username)
+
+@tokens_app.command(name="disable", help="Disable a personal access token.", no_args_is_help=True)
+def tokens_disable(
+    token_id: Annotated[str, typer.Argument(help="ID of the token to disable.")],
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+):
+    account_cmd.set_status(token_id, False, token=token, endpoint=endpoint, username=username)
+
+@tokens_app.command(name="refresh", help="Rotate a token; the new secret is shown only once.", no_args_is_help=True)
+def tokens_refresh(
+    token_id: Annotated[str, typer.Argument(help="ID of the token to refresh.")],
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+):
+    account_cmd.refresh(token_id, token=token, endpoint=endpoint, username=username)
+
+@tokens_app.command(name="delete", help="Delete a personal access token permanently.", no_args_is_help=True)
+def tokens_delete(
+    token_id: Annotated[str, typer.Argument(help="ID of the token to delete.")],
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+):
+    account_cmd.delete(token_id, token=token, endpoint=endpoint, username=username)
+
+@tokens_app.command(name="revoke", help="Revoke (delete) a personal access token permanently.", no_args_is_help=True)
+def tokens_revoke(
+    token_id: Annotated[str, typer.Argument(help="ID of the token to revoke.")],
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    username: Annotated[Optional[str], TOKEN_USERNAME_OPTION] = None,
+):
+    account_cmd.delete(token_id, token=token, endpoint=endpoint, username=username)
 
 inference_app = typer.Typer(
     no_args_is_help=True,

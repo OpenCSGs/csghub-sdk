@@ -19,6 +19,10 @@ class RequestError(Exception):
     pass
 
 
+class AuthenticationError(RequestError):
+    """The token is missing, invalid, expired, or not allowed to access the resource."""
+
+
 class GitError(Exception):
     pass
 

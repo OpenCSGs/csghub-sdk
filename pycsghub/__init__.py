@@ -64,3 +64,23 @@ patcher = mock.patch(
     new=_parse_datetime
 )
 patcher.start()
+
+from pycsghub.account import (  # noqa: E402  (after the datetime patch)
+    create_access_token,
+    delete_access_token,
+    list_access_tokens,
+    refresh_access_token,
+    set_access_token_status,
+    update_access_token,
+    whoami,
+)
+
+__all__ = [
+    "create_access_token",
+    "delete_access_token",
+    "list_access_tokens",
+    "refresh_access_token",
+    "set_access_token_status",
+    "update_access_token",
+    "whoami",
+]
