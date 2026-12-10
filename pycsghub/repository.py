@@ -343,10 +343,16 @@ class Repository:
         return result
 
     def git_commit(
-        self, 
-        work_dir: str, 
-        commit_message: str = "commit files to CSGHub"
-    ) -> subprocess.CompletedProcess:
+        self,
+        work_dir: str,
+        commit_message: str = "commit files to CSGHub",
+    ) -> Optional[subprocess.CompletedProcess]:
+        staged = self.run_subprocess(["git", "diff", "--cached", "--quiet"], work_dir, check=False)
+        if staged.returncode == 0:
+            logger.info("No staged changes to commit in %s; skipping git commit.", work_dir)
+            return None
+        if staged.returncode != 1:
+            raise EnvironmentError(staged.stderr or staged.stdout)
         try:
             result = self.run_subprocess("git commit -v -m".split() + [commit_message], work_dir)
         except subprocess.CalledProcessError as exc:
