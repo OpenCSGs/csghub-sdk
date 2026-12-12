@@ -79,6 +79,29 @@ csghub-cli version
 
 # 打印csghub-cli环境变量，如果需要提issue，请执行此命令，并且复制输出到issue中。
 csghub-cli env
+
+# 查看当前 token 对应的账号
+csghub-cli whoami
+
+# 列出个人访问令牌（secret 已掩码）
+csghub-cli tokens list
+
+# 创建令牌；secret 只显示一次，请立即保存
+csghub-cli tokens create ci-upload --expires-at 2027-01-01T00:00:00Z
+
+# 重命名令牌，或修改 / 清除过期时间
+csghub-cli tokens update 12 --name ci-upload-renamed
+csghub-cli tokens update 12 --expires-at 2028-01-01T00:00:00Z
+csghub-cli tokens update 12 --clear-expiration
+
+# 禁用、启用、刷新或删除令牌
+csghub-cli tokens disable 12
+csghub-cli tokens enable 12
+csghub-cli tokens refresh 12
+csghub-cli tokens revoke 12
+
+# 所有账号相关子命令都支持 --help，并接受 -k/--token 与 -e/--endpoint
+csghub-cli tokens create --help
 ```
 
 ### 示例命令使用在Window Powershell环境
@@ -98,6 +121,8 @@ csghub-cli download wanghh2000/data-refine2 -t dataset
 ```
 
 注意：
+- `csghub-cli whoami` 与 `csghub-cli tokens` 子命令使用与其他命令一致的 token 解析顺序（`-k` / `--token`，其次 `CSGHUB_TOKEN`，最后 token 文件）。令牌操作默认通过 `whoami()` 解析账号名，也可用 `-u` / `--username` 显式指定。
+- `csghub-cli tokens create` 与 `csghub-cli tokens refresh` 仅在标准输出打印一次完整 secret，请立即保存；`revoke` 是 `delete` 的别名。
 - `csghub-cli upload` 将在仓库和分支不存在时创建它们。默认分支为main。如果您想上传到特定分支，可以使用 --revision 选项。如果该分支不存在，将会被创建。如果分支已存在，文件将上传到该分支。
 - `csghub-cli upload` 限制文件大小为4GB。如果您需要上传更大的文件，可以使用`csghub-cli upload-large-folder` 命令.
 

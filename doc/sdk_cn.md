@@ -206,3 +206,50 @@ csghub-cli sandbox health my-sandbox -k YOUR_TOKEN
 ```
 
 若需完整 `SandboxCreateRequest` JSON，可使用 `--spec path/to/spec.json` 代替 `--image` / `--name`（`--spec` 优先，传入后会忽略 `--image` / `--name`）。生命周期类命令输出 JSON；`exec` 将流式输出逐行打印到标准输出（任一行以 `ERROR:` 开头则进程退出码为 1）；`upload` 输出 JSON 响应消息；`health` 成功时打印 `ok`。
+
+### 账号自检与个人访问令牌管理
+
+`pycsghub.account`（也可直接从 `pycsghub` 导入）提供 token 对应账号自检，以及个人访问令牌的完整增删改查、启用/禁用与刷新。令牌操作的 `username` 可选：不传时会先调用 `whoami()` 自动解析。token 无效、过期或缺失时抛出 `pycsghub.errors.AuthenticationError`；其他 HTTP 错误抛出 `pycsghub.errors.RequestError`。
+
+```python
+from pycsghub import (
+    create_access_token,
+    delete_access_token,
+    list_access_tokens,
+    refresh_access_token,
+    set_access_token_status,
+    update_access_token,
+    whoami,
+)
+
+token = "your_access_token"
+endpoint = "https://hub.opencsg.com"
+
+info = whoami(token=token, endpoint=endpoint)
+print(info["name"])
+
+# 完整 secret 只在创建响应中返回一次，请立即保存。
+secret = create_access_token(
+    "ci-upload",
+    token=token,
+    endpoint=endpoint,
+    expired_at="2027-01-01T00:00:00Z",  # 不传或传 None 表示永不过期
+)
+print(secret["token"])
+
+tokens = list_access_tokens(token=token, endpoint=endpoint)
+token_id = tokens[0]["id"]
+
+update_access_token(token_id, name="ci-upload-renamed", token=token, endpoint=endpoint)
+update_access_token(token_id, expired_at=None, token=token, endpoint=endpoint)  # 清除过期时间
+set_access_token_status(token_id, active=False, token=token, endpoint=endpoint)  # 禁用
+set_access_token_status(token_id, active=True, token=token, endpoint=endpoint)   # 启用
+
+# 刷新会返回新的 secret，旧 secret 立即失效。
+rotated = refresh_access_token(token_id, token=token, endpoint=endpoint)
+print(rotated["token"])
+
+delete_access_token(token_id, token=token, endpoint=endpoint)
+```
+
+已知账号名时，所有函数都可传入 `username=`，跳过 `whoami()` 查询。
