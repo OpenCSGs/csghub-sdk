@@ -110,3 +110,43 @@ class TestLocalSnapshotDryRun(unittest.TestCase):
             )
             repo_info.assert_not_called()
             http_get.assert_not_called()
+
+    @patch("pycsghub.utils.get_repo_info")
+    def test_raises_when_local_dir_lacks_cached_files(self, repo_info):
+        with TemporaryDirectory() as root:
+            downloaded = Path(root) / "downloaded"
+            cache = ModelFileSystemCache(root, "test", "repo", local_dir=str(downloaded))
+            source = Path(root) / "config.json"
+            source.write_bytes(b"{}")
+            commit_sha = "a" * 40
+            cache.put_file(
+                {"Path": "config.json", "Revision": "test-revision", "CommitSHA": commit_sha},
+                str(source),
+            )
+            empty = Path(root) / "empty"
+            empty.mkdir()
+
+            for local_dir, revision in [
+                (Path(root) / "nonexistent", "test-revision"),
+                (empty, "test-revision"),
+                (downloaded, "other-revision"),
+            ]:
+                with self.subTest(local_dir=local_dir.name, revision=revision), self.assertRaises(ValueError):
+                    snapshot_download(
+                        "test/repo",
+                        revision=revision,
+                        cache_dir=root,
+                        local_dir=local_dir,
+                        local_files_only=True,
+                    )
+
+            result = snapshot_download(
+                "test/repo",
+                revision=commit_sha,
+                cache_dir=root,
+                local_dir=downloaded,
+                local_files_only=True,
+            )
+            self.assertEqual(result, str(downloaded))
+            repo_info.assert_not_called()
+
