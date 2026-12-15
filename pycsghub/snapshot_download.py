@@ -98,7 +98,20 @@ def snapshot_download(
                     )
                 )
             return infos
-        return cache.get_root_location()
+        root_location = cache.get_root_location()
+        if not any(
+            (
+                is_same_revision(entry["Revision"], revision)
+                or is_same_revision(entry.get("CommitSHA", ""), revision)
+            )
+            and os.path.exists(os.path.join(root_location, entry["Path"]))
+            for entry in cache.cached_files
+        ):
+            raise ValueError(
+                    f"Cannot find any cached file of revision '{revision}' in '{root_location}' and outgoing"
+                    " traffic has been disabled. To enable model look-ups and downloads"
+                    " online, set 'local_files_only' to False.")
+        return root_location
     else:
         download_endpoint = get_endpoint(endpoint=endpoint)
         if source == 'xet':
