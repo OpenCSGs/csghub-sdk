@@ -64,7 +64,8 @@ def snapshot_download(
     cache = ModelFileSystemCache(cache_dir, group_or_owner, name, local_dir=local_dir)
     
     if local_files_only:
-        if len(cache.cached_files) == 0:
+        cached_files = cache.get_cached_files()
+        if len(cached_files) == 0:
             raise ValueError(
                     'Cannot find the requested files in the cached path and outgoing'
                     ' traffic has been disabled. To enable model look-ups and downloads'
@@ -74,7 +75,7 @@ def snapshot_download(
             filenames = filter_repo_objects(
                 items=(
                     entry["Path"]
-                    for entry in cache.cached_files
+                    for entry in cached_files
                     if is_same_revision(entry["Revision"], cached_revision)
                 ),
                 allow_patterns=allow_patterns,
@@ -105,7 +106,7 @@ def snapshot_download(
                 or is_same_revision(entry.get("CommitSHA", ""), revision)
             )
             and os.path.exists(os.path.join(root_location, entry["Path"]))
-            for entry in cache.cached_files
+            for entry in cached_files
         ):
             raise ValueError(
                     f"Cannot find any cached file of revision '{revision}' in '{root_location}' and outgoing"
