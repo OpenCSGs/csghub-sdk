@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -81,10 +82,26 @@ class RepositoryLfsPathsWithSpacesTest(unittest.TestCase):
         self.assertEqual(
             self.lfs_commands,
             [
-                ["git", "lfs", "track", "my model.bin"],
+                ["git", "lfs", "track", "--filename", "my model.bin"],
                 ["git", "lfs", "untrack", "old model.bin"],
             ],
         )
+
+
+@unittest.skipUnless(shutil.which("git-lfs"), "git-lfs is not installed")
+class RepositoryLfsLiteralFilenameTest(unittest.TestCase):
+    def test_track_large_files_with_glob_characters(self):
+        with tempfile.TemporaryDirectory() as work_dir:
+            subprocess.run(["git", "init", "-q"], cwd=work_dir, check=True)
+            name = "data[1].bin"
+            Path(work_dir, name).write_bytes(b"x" * 1024 * 1024)
+            repo = Repository(repo_id="ns/name", upload_path=work_dir, work_dir=work_dir)
+
+            # keep the user's global git config untouched
+            with mock.patch.object(repo, "set_git_config_quotepath"):
+                repo.track_large_files(work_dir=work_dir)
+
+            self.assertTrue(repo.is_tracked_with_lfs(Path(work_dir, name)))
 
 
 if __name__ == "__main__":
