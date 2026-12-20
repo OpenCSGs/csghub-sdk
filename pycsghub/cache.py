@@ -164,7 +164,11 @@ class ModelFileSystemCache(FileSystemCache):
             return self.cache_root_location
 
     def _get_local_dir_key(self):
-        return os.path.normcase(os.path.realpath(self.get_root_location()))
+        root = self.get_root_location()
+        if getattr(self, '_cached_local_dir_root', None) != root:
+            self._cached_local_dir_root = root
+            self._cached_local_dir_key = os.path.normcase(os.path.realpath(root))
+        return self._cached_local_dir_key
 
     def get_cached_files(self, *, include_legacy: bool = True):
         target = self._get_local_dir_key()
@@ -233,7 +237,7 @@ class ModelFileSystemCache(FileSystemCache):
         """
         for cached_file in self.get_cached_files():
             if file_path == cached_file['Path']:
-                cached_file_path = os.path.join(self.cache_root_location,
+                cached_file_path = os.path.join(self.get_root_location(),
                                                 cached_file['Path'])
                 if os.path.exists(cached_file_path):
                     return cached_file_path
@@ -255,7 +259,7 @@ class ModelFileSystemCache(FileSystemCache):
         for cached_file in self.get_cached_files():
             if file_path == cached_file['Path'] and \
                is_same_revision(cached_file['Revision'], commit_id):
-                cached_file_path = os.path.join(self.cache_root_location,
+                cached_file_path = os.path.join(self.get_root_location(),
                                                 cached_file['Path'])
                 if os.path.exists(cached_file_path):
                     return cached_file_path
@@ -276,7 +280,7 @@ class ModelFileSystemCache(FileSystemCache):
         cache_key = self.__get_cache_key(model_file_info)
         for cached_file in self.get_cached_files():
             if all(cached_file.get(field) == value for field, value in cache_key.items()):
-                orig_path = os.path.join(self.cache_root_location,
+                orig_path = os.path.join(self.get_root_location(),
                                          cached_file['Path'])
                 if os.path.exists(orig_path):
                     return orig_path
@@ -318,7 +322,10 @@ class ModelFileSystemCache(FileSystemCache):
         """
         key = self.__get_cache_key(model_file_info)
         file_path = os.path.join(self.get_root_location(), key['Path'])
-        for cached_key in self.get_cached_files(include_legacy='CommitSHA' not in key):
+        # Online checks include CommitSHA; ignore legacy unscoped entries so
+        # upgraded caches revalidate and record LocalDir before trusting them.
+        allow_legacy = 'CommitSHA' not in key
+        for cached_key in self.get_cached_files(include_legacy=allow_legacy):
             if self.__matches_cache_key(cached_key, key):
                 if os.path.exists(file_path):
                     return True
@@ -369,6 +376,13 @@ class ModelFileSystemCache(FileSystemCache):
             os.remove(cache_full_path)
         # We can't make operation transaction
         move(model_file_location, cache_full_path)
+        # Drop any legacy (unscoped) index entries for the same Path once a
+        # LocalDir-scoped entry is written, so they do not linger and leak
+        # into other local_dir queries.
+        self.cached_files = [
+            entry for entry in self.cached_files
+            if not ('LocalDir' not in entry and entry.get('Path') == cache_key['Path'])
+        ]
         self.cached_files.append(cache_key)
         self.save_cached_files()
         return cache_full_path

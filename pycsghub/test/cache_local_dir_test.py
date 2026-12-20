@@ -153,12 +153,20 @@ def test_legacy_msc_without_local_dir_remains_compatible_and_revalidates(tmp_pat
     assert json.loads(download("single", cache_dir, dir_a, local_files_only=True).read_bytes())["version"] == "legacy"
     assert state.requests == []
 
-    # Online download revalidates and writes LocalDir
+    # Online download revalidates, writes LocalDir, and drops the legacy entry
     path_a = download("single", cache_dir, dir_a)
     assert json.loads(path_a.read_bytes())["version"] == "A"
     assert len(state.requests) == 1
     reloaded = ModelFileSystemCache(str(cache_dir), "sandbox", "model", local_dir=str(dir_a))
-    assert any("LocalDir" in entry for entry in reloaded.cached_files)
+    assert len(reloaded.cached_files) == 1
+    assert "LocalDir" in reloaded.cached_files[0]
+
+    # Another local_dir with a same-named file on disk must not falsely hit a lingering legacy entry
+    dir_other = tmp_path / "dir_other"
+    dir_other.mkdir()
+    (dir_other / FILENAME).write_text('{"version": "stale"}', encoding="utf-8")
+    cache_other = ModelFileSystemCache(str(cache_dir), "sandbox", "model", local_dir=str(dir_other))
+    assert not cache_other.exists(pack_repo_file_info(FILENAME, "main"))
 
 
 def test_local_dir_none_matches_explicit_cache_root(tmp_path, fake_hub):
@@ -174,3 +182,45 @@ def test_local_dir_none_matches_explicit_cache_root(tmp_path, fake_hub):
     path2 = download("single", cache_dir, default_root)
     assert path2 == default_root / FILENAME
     assert len(state.requests) == 1
+
+
+def test_get_file_helpers_resolve_under_local_dir(tmp_path):
+    cache_dir = tmp_path / "cache"
+    local_dir = tmp_path / "custom_dir"
+    src = tmp_path / "src.json"
+    src.write_text('{"ok": true}', encoding="utf-8")
+
+    cache = ModelFileSystemCache(str(cache_dir), "sandbox", "model", local_dir=str(local_dir))
+    info = pack_repo_file_info(FILENAME, "main")
+    expected = str(local_dir / FILENAME)
+
+    assert cache.put_file(info, str(src)) == expected
+    assert cache.get_file_by_path(FILENAME) == expected
+    assert cache.get_file_by_path_and_commit_id(FILENAME, "main") == expected
+    assert cache.get_file_by_info(info) == expected
+    # Scoped index entry must remain intact after lookups
+    assert len(cache.get_cached_files(include_legacy=False)) == 1
+
+
+def test_local_dir_key_normalization_and_two_scoped_entries(tmp_path, monkeypatch, fake_hub):
+    _, download = fake_hub
+    cache_dir = tmp_path / "cache"
+    dir_a = tmp_path / "dir_a"
+    dir_b = tmp_path / "dir_b"
+    dir_a.mkdir()
+    link_a = tmp_path / "link_a"
+    link_a.symlink_to(dir_a)
+
+    monkeypatch.chdir(tmp_path)
+    cache_abs = ModelFileSystemCache(str(cache_dir), "sandbox", "model", local_dir=str(dir_a))
+    cache_rel = ModelFileSystemCache(str(cache_dir), "sandbox", "model", local_dir="dir_a")
+    cache_sym = ModelFileSystemCache(str(cache_dir), "sandbox", "model", local_dir=str(link_a))
+    assert cache_abs._get_local_dir_key() == cache_rel._get_local_dir_key() == cache_sym._get_local_dir_key()
+
+    path_a = download("single", cache_dir, dir_a)
+    path_b = download("single", cache_dir, dir_b)
+    assert path_a.exists() and path_b.exists()
+
+    reloaded = ModelFileSystemCache(str(cache_dir), "sandbox", "model", local_dir=str(dir_a))
+    assert len(reloaded.cached_files) == 2
+    assert len({entry["LocalDir"] for entry in reloaded.cached_files}) == 2
