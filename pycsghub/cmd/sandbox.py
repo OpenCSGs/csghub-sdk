@@ -11,11 +11,11 @@ from typing import Any, Coroutine, Optional, TypeVar
 
 from pydantic import ValidationError
 
-from pycsghub.constants import DEFAULT_CSGHUB_DOMAIN
 from pycsghub.errors import SandboxHttpError, SandboxResponseParseError, SandboxTransportError
 from pycsghub.sandbox_client.client import CsgHubSandbox
 from pycsghub.sandbox_client.config import CsgHubSandboxConfig
 from pycsghub.sandbox_client.models import SandboxCreateRequest, SandboxResponse, SandboxUploadFileResponse
+from pycsghub.utils import get_endpoint
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ def sandbox_config(
     aigateway_url: Optional[str],
 ) -> CsgHubSandboxConfig:
     """Build config; ``endpoint`` maps to Hub lifecycle ``base_url``."""
-    base = (endpoint or DEFAULT_CSGHUB_DOMAIN).strip()
+    base = get_endpoint(endpoint=(endpoint or "").strip())
     gw = (aigateway_url or "").strip()
     return CsgHubSandboxConfig(base_url=base, aigateway_url=gw)
 

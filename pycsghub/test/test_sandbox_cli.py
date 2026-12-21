@@ -25,6 +25,15 @@ class TestSandboxCliHelpers(unittest.TestCase):
         self.assertEqual(cfg.base_url, DEFAULT_CSGHUB_DOMAIN)
         self.assertEqual(cfg.aigateway_url, "")
 
+    def test_sandbox_config_uses_csghub_domain(self) -> None:
+        with patch.dict("os.environ", {"CSGHUB_DOMAIN": "https://hub.example.com/"}):
+            # The CLI passes the public domain when --endpoint is omitted.
+            for endpoint in (None, DEFAULT_CSGHUB_DOMAIN):
+                cfg = sandbox_cmd.sandbox_config(endpoint, None)
+                self.assertEqual(cfg.base_url, "https://hub.example.com")
+            cfg = sandbox_cmd.sandbox_config("https://other.example.com", None)
+            self.assertEqual(cfg.base_url, "https://other.example.com")
+
     def test_load_create_spec_roundtrip(self) -> None:
         spec = SandboxCreateRequest(
             image="img:tag",
