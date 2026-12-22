@@ -1,3 +1,5 @@
+import sys
+
 import requests
 from pycsghub.utils import (build_csg_headers,
                             get_endpoint)
@@ -41,7 +43,7 @@ def start(
     })
     response = requests.put(url, headers=headers)
     if not response.ok:
-        print(response.text)
+        print(response.text, file=sys.stderr)
     response.raise_for_status()
     result = response.json()
     print(result)
@@ -59,7 +61,7 @@ def stop(
     })
     response = requests.put(url, headers=headers)
     if not response.ok:
-        print(response.text)
+        print(response.text, file=sys.stderr)
     response.raise_for_status()
     result = response.json()
     print(result)

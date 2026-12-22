@@ -1,6 +1,6 @@
 import io
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr
 from unittest.mock import patch
 
 import requests
@@ -30,7 +30,7 @@ class InstanceStartStopHTTPErrorTest(unittest.TestCase):
                             patch("requests.get", return_value=error_response(200, "{}")), \
                             patch("requests.put", return_value=error_response(status_code, body)):
                         output = io.StringIO()
-                        with redirect_stdout(output), self.assertRaises(requests.HTTPError):
+                        with redirect_stderr(output), self.assertRaises(requests.HTTPError):
                             action(id=1, model="ns/model", token="t",
                                    endpoint="https://hub.example.com")
                         self.assertIn(body, output.getvalue())
