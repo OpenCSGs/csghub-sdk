@@ -211,7 +211,16 @@ class CsgHubSandbox:
                 httpx.AsyncClient(trust_env=False, timeout=timeout) as client,
                 client.stream("POST", url, headers=self._headers(), json=payload) as response,
             ):
-                response.raise_for_status()
+                if not response.is_success:
+                    try:
+                        await response.aread()
+                    except Exception as read_err:
+                        logger.warning(
+                            "Sandbox exec HTTP error body unreadable for %s: %s",
+                            sandbox_name,
+                            read_err,
+                        )
+                    response.raise_for_status()
 
                 full_output: list[str] = []
                 async for line in response.aiter_lines():
@@ -231,14 +240,8 @@ class CsgHubSandbox:
                     )
         except httpx.HTTPStatusError as e:
             try:
-                await e.response.aread()
                 err_body = e.response.text
-            except Exception as read_err:
-                logger.warning(
-                    "Sandbox exec HTTP error body unreadable for %s: %s",
-                    sandbox_name,
-                    read_err,
-                )
+            except Exception:
                 err_body = ""
             logger.error(
                 "Sandbox exec failed: HTTP %s for %s: %s",
