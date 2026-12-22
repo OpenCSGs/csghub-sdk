@@ -85,7 +85,8 @@ class LfsUploadCommand:
             completion_url = msg["action"]["href"]
             header = msg["action"]["header"]
             chunk_size = int(header.pop("chunk_size"))
-            presigned_urls: List[str] = list(header.values())
+            sorted_keys = sorted(header.keys(), key=int)
+            presigned_urls: List[str] = [header[k] for k in sorted_keys]
 
             # Send a "started" progress event to allow other workers to start.
             # Otherwise they're delayed until first "progress" event is reported,
