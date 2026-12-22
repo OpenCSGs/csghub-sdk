@@ -173,8 +173,8 @@ def file_download(
 
                 # todo using hash to check file integrity
                 temp_file = os.path.join(temp_cache_dir, file_name)
-                cache.put_file(repo_file_info, temp_file)
-                print(f"Saved file to '{temp_file}'")
+                saved_file = cache.put_file(repo_file_info, temp_file)
+                print(f"Saved file to '{saved_file}'")
             else:
                 print(f'File {file_name} already in {cache.get_root_location()}, skip downloading!')
         cache.save_model_version(revision_info={'Revision': revision})

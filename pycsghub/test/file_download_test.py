@@ -269,3 +269,25 @@ def test_snapshot_download_revision_none_dry_run(tmp_path, monkeypatch):
     assert infos[0].filename == FILE_NAME
     assert infos[0].is_cached is True
     assert infos[0].will_download is False
+
+
+@pytest.mark.parametrize("use_local_dir", [False, True])
+def test_reports_path_where_downloaded_file_was_saved(tmp_path, monkeypatch, capsys, use_local_dir):
+    def fake_http_get(*, url, local_dir, file_name, **kwargs):
+        with open(os.path.join(local_dir, file_name), "w") as f:
+            f.write("hello")
+
+    repo_info = SimpleNamespace(sha="abc123", siblings=[SimpleNamespace(rfilename=FILE_NAME)])
+    monkeypatch.setattr("pycsghub.utils.get_repo_info", lambda **kwargs: repo_info)
+    monkeypatch.setattr("pycsghub.file_download.get_file_download_url", lambda **kwargs: "url")
+    monkeypatch.setattr("pycsghub.file_download.http_get", fake_http_get)
+
+    result = file_download(
+        repo_id=REPO_ID,
+        file_name=FILE_NAME,
+        cache_dir=str(tmp_path / "cache"),
+        local_dir=str(tmp_path / "local") if use_local_dir else None,
+    )
+
+    assert f"Saved file to '{result}'" in capsys.readouterr().out
+    assert os.path.isfile(result)
