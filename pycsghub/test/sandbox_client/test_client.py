@@ -358,6 +358,45 @@ class TestCsgHubSandboxStreamExecute:
         assert len(lines) == 1
         assert lines[0].startswith("ERROR: HTTP 400:")
 
+    def test_when_streaming_http_error_then_yields_error_body(
+        self,
+        csghub_sandbox_cfg_minimal: CsgHubSandboxConfig,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(
+            "pycsghub.sandbox_client.client.get_token_to_send",
+            lambda _token=None: "t",
+        )
+
+        class _BodyStream(httpx.AsyncByteStream):
+            def __init__(self, payload: bytes) -> None:
+                self._payload = payload
+                self._closed = False
+
+            async def __aiter__(self):
+                if self._closed:
+                    raise httpx.StreamClosed()
+                yield self._payload
+
+            async def aclose(self) -> None:
+                self._closed = True
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                502,
+                stream=_BodyStream(b'{"msg": "sandbox not ready"}'),
+                request=request,
+            )
+
+        patch_async_client_with_transport(monkeypatch, make_mock_transport(handler))
+        client = CsgHubSandbox(csghub_sandbox_cfg=csghub_sandbox_cfg_minimal, token="t")
+
+        async def _collect() -> list[str]:
+            return [line async for line in client.stream_execute_command("sb", "echo hi")]
+
+        lines = run_async(_collect())
+        assert lines == ['ERROR: HTTP 502: {"msg": "sandbox not ready"}']
+
     def test_when_request_error_then_yields_error_prefix(
         self,
         csghub_sandbox_cfg_minimal: CsgHubSandboxConfig,
