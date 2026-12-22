@@ -285,3 +285,25 @@ def test_worker_job_commits_empty_file_without_lfs_preupload(tmp_path):
     assert status.is_done()
     assert len(commits) == 1
     assert commits[0]["files"] == [{"path": empty_path, "action": "create", "content": ""}]
+
+
+def test_resume_coerces_cached_empty_lfs_file_to_regular(tmp_path):
+    empty_path = "empty.bin"
+    (tmp_path / empty_path).write_bytes(b"")
+    paths = get_local_upload_paths(tmp_path, empty_path)
+    metadata = LocalUploadFileMetadata(
+        size=0,
+        sha256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        sha1="da39a3ee5e6b4b0d3255bfef95601890afd80709",
+        upload_mode=REPO_LFS_TYPE,
+        remote_oid="existing-remote-oid",
+        is_uploaded=False,
+        is_committed=False,
+    )
+    metadata.save(paths)
+
+    status = LargeUploadStatus([(paths, metadata)])
+
+    assert metadata.upload_mode == REPO_REGULAR_TYPE
+    assert status.queue_preupload_lfs.qsize() == 0
+    assert status.queue_commit.qsize() == 1
