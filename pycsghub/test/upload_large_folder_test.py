@@ -3,7 +3,13 @@ import requests
 
 from pycsghub.upload_large_folder import slices, workers
 from pycsghub.upload_large_folder import main as upload_main
-from pycsghub.upload_large_folder.consts import LFS_COMPLETE_MAX_FAILURES, REPO_LFS_TYPE
+from pycsghub.upload_large_folder.consts import (
+    KEY_MSG,
+    LFS_COMPLETE_MAX_FAILURES,
+    MSG_OK,
+    REPO_LFS_TYPE,
+    REPO_REGULAR_TYPE,
+)
 from pycsghub.upload_large_folder.local_folder import (
     LocalUploadFileMetadata,
     get_local_upload_paths,
@@ -187,3 +193,95 @@ def test_resume_progress_is_kept_per_destination(tmp_path, monkeypatch, changed)
     upload()
 
     assert seen == [False, False, True]
+
+
+def test_empty_file_uses_regular_upload_mode_when_server_returns_lfs(tmp_path):
+    empty_path = "empty.bin"
+    non_empty_path = "weights.bin"
+    (tmp_path / empty_path).write_bytes(b"")
+    (tmp_path / non_empty_path).write_bytes(b"abc")
+
+    empty_item = (get_local_upload_paths(tmp_path, empty_path), LocalUploadFileMetadata(size=0))
+    non_empty_item = (get_local_upload_paths(tmp_path, non_empty_path), LocalUploadFileMetadata(size=3))
+
+    class FakeApi:
+        def fetch_upload_modes(self, **kwargs):
+            return {
+                "data": {
+                    "files": [
+                        {
+                            "path": empty_path,
+                            "isDir": False,
+                            "uploadMode": REPO_LFS_TYPE,
+                            "shouldIgnore": False,
+                            "oid": "",
+                        },
+                        {
+                            "path": non_empty_path,
+                            "isDir": False,
+                            "uploadMode": REPO_LFS_TYPE,
+                            "shouldIgnore": False,
+                            "oid": "",
+                        },
+                    ]
+                }
+            }
+
+    workers._get_upload_mode(
+        items=[empty_item, non_empty_item],
+        api=FakeApi(),
+        repo_id="owner/repo",
+        repo_type="model",
+        revision="main",
+        endpoint="https://example.test",
+        token="token",
+    )
+
+    assert empty_item[1].upload_mode == REPO_REGULAR_TYPE
+    assert non_empty_item[1].upload_mode == REPO_LFS_TYPE
+
+
+def test_worker_job_commits_empty_file_without_lfs_preupload(tmp_path):
+    empty_path = "empty.bin"
+    (tmp_path / empty_path).write_bytes(b"")
+    item = (get_local_upload_paths(tmp_path, empty_path), LocalUploadFileMetadata(size=0))
+    status = LargeUploadStatus([item])
+
+    commits = []
+
+    class FakeApi:
+        def fetch_upload_modes(self, **kwargs):
+            return {
+                "data": {
+                    "files": [
+                        {
+                            "path": empty_path,
+                            "isDir": False,
+                            "uploadMode": REPO_LFS_TYPE,
+                            "shouldIgnore": False,
+                            "oid": "",
+                        }
+                    ]
+                }
+            }
+
+        def fetch_lfs_batch_info(self, **kwargs):
+            pytest.fail("empty file must not enter LFS batch preupload")
+
+        def create_commit(self, payload, **kwargs):
+            commits.append(payload)
+            return {KEY_MSG: MSG_OK}
+
+    workers._worker_job(
+        status=status,
+        api=FakeApi(),
+        repo_id="owner/repo",
+        repo_type="model",
+        revision="main",
+        endpoint="https://example.test",
+        token="token",
+    )
+
+    assert status.is_done()
+    assert len(commits) == 1
+    assert commits[0]["files"] == [{"path": empty_path, "action": "create", "content": ""}]
