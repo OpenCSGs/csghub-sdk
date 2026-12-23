@@ -71,6 +71,14 @@ class LargeUploadStatus:
         for item in self.items:
             paths, metadata = item
             self._lfs_uploaded_ids[paths.file_path] = metadata.lfs_uploaded_ids
+
+            if (
+                metadata.size == 0
+                and metadata.upload_mode == REPO_LFS_TYPE
+                and not metadata.is_committed
+            ):
+                metadata.upload_mode = REPO_REGULAR_TYPE
+                metadata.save(paths)
             
             if (metadata.upload_mode is not None and metadata.upload_mode == REPO_LFS_TYPE
                 and metadata.is_uploaded and metadata.is_committed):

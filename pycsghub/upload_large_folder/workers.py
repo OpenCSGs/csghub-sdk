@@ -308,7 +308,10 @@ def _get_upload_mode(
     
     for item in items:
         paths, metadata = item
-        metadata.upload_mode = remote_upload_modes[paths.path_in_repo]
+        upload_mode = remote_upload_modes[paths.path_in_repo]
+        if metadata.size == 0 and upload_mode == REPO_LFS_TYPE:
+            upload_mode = REPO_REGULAR_TYPE
+        metadata.upload_mode = upload_mode
         metadata.should_ignore = remote_should_ignore[paths.path_in_repo]
         metadata.remote_oid = None if remote_file_oids[paths.path_in_repo] == "" else remote_file_oids[paths.path_in_repo]
         metadata.save(paths)
