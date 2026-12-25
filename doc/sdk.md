@@ -252,3 +252,42 @@ delete_access_token(token_id, token=token, endpoint=endpoint)
 
 All functions accept `username=` to skip the `whoami()` lookup when the account name is already known.
 
+### Browse repository files without downloading a snapshot
+
+`pycsghub.repo_files` (also re-exported from `pycsghub`) provides read-only browsing APIs backed by the CSGHub server `tree`, `raw` and `last_commit` endpoints. No local cache is written. Supported repo types are `model`, `dataset`, `space`, `code`, `mcp` and `skill`.
+
+- `list_repo_files(repo_id, repo_type="model", revision=None, path=None, endpoint=None, token=None)` returns a `list[FileInfo]` with `path`, `size` and `type` fields.
+- `read_repo_file(repo_id, path_in_repo, repo_type="model", revision=None, endpoint=None, token=None)` returns the file content as raw `bytes`; text files can be decoded directly with `.decode("utf-8")`.
+- `get_last_commit(repo_id, repo_type="model", revision=None, endpoint=None, token=None)` returns a `CommitInfo` with `id`, `message`, `author` and `time` fields.
+
+`revision` maps to the server `ref` query parameter (branch, tag or commit); when omitted the server default branch is used. Dataset `tree` and `raw` endpoints require login, so pass a token or set `CSGHUB_TOKEN` / the token file. HTTP 401/403 errors raise `pycsghub.errors.AuthenticationError`; other HTTP errors raise `pycsghub.errors.RequestError`.
+
+```python
+from pycsghub import get_last_commit, list_repo_files, read_repo_file
+from pycsghub.repository import Repository
+
+files = list_repo_files("OpenCSG/csg-wukong-1B", revision="main", path="configs")
+for item in files:
+    print(item.path, item.size, item.type)
+
+content = read_repo_file("OpenCSG/csg-wukong-1B", "config.json")
+print(content.decode("utf-8"))
+
+commit = get_last_commit("OpenCSG/csg-wukong-1B")
+print(commit.id, commit.author, commit.time, commit.message)
+
+# Repository exposes the same methods; branch_name is the default revision.
+repo = Repository(
+    repo_id="OpenCSG/my-dataset",
+    repo_type="dataset",
+    branch_name="main",
+    token="your_access_token",
+    endpoint="https://hub.opencsg.com",
+)
+repo.list_repo_files(path="data")
+repo.read_repo_file("data/train.jsonl")
+repo.get_last_commit()
+```
+
+All three functions accept `endpoint=` and `token=`; when omitted they use the same endpoint/token resolution as the rest of the SDK. `Repository` methods can override the default `branch_name` with `revision=`.
+
