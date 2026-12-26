@@ -254,13 +254,13 @@ All functions accept `username=` to skip the `whoami()` lookup when the account 
 
 ### Browse repository files without downloading a snapshot
 
-`pycsghub.repo_files` (also re-exported from `pycsghub`) provides read-only browsing APIs backed by the CSGHub server `tree`, `raw` and `last_commit` endpoints. No local cache is written. Supported repo types are `model`, `dataset`, `space`, `code`, `mcp` and `skill`.
+`pycsghub.repo_files` (also re-exported from `pycsghub`) provides read-only browsing APIs backed by the CSGHub server `tree`, `resolve` and `last_commit` endpoints. No local cache is written. Supported repo types are `model`, `dataset`, `space`, `code`, `mcp` and `skill`.
 
 - `list_repo_files(repo_id, repo_type="model", revision=None, path=None, endpoint=None, token=None)` returns a `list[FileInfo]` with `path`, `size` and `type` fields.
-- `read_repo_file(repo_id, path_in_repo, repo_type="model", revision=None, endpoint=None, token=None)` returns the file content as raw `bytes`; text files can be decoded directly with `.decode("utf-8")`.
-- `get_last_commit(repo_id, repo_type="model", revision=None, endpoint=None, token=None)` returns a `CommitInfo` with `id`, `message`, `author` and `time` fields.
+- `read_repo_file(repo_id, path_in_repo, repo_type="model", revision=None, endpoint=None, token=None)` returns the file content as raw `bytes`; text files can be decoded directly with `.decode("utf-8")`, and LFS/binary files are returned as their real content.
+- `get_last_commit(repo_id, repo_type="model", revision=None, endpoint=None, token=None)` returns a `CommitInfo` with `id`, `message`, `author` and `time` fields. An unknown revision raises `pycsghub.errors.RequestError`.
 
-`revision` maps to the server `ref` query parameter (branch, tag or commit); when omitted the server default branch is used. Dataset `tree` and `raw` endpoints require login, so pass a token or set `CSGHUB_TOKEN` / the token file. HTTP 401/403 errors raise `pycsghub.errors.AuthenticationError`; other HTTP errors raise `pycsghub.errors.RequestError`.
+`revision` maps to the server `ref` query parameter (branch, tag or commit); when omitted the server default branch is used. Dataset `tree` and file-content (`resolve`) endpoints require login, so pass a token or set `CSGHUB_TOKEN` / the token file. HTTP 401/403 errors raise `pycsghub.errors.AuthenticationError`; other HTTP errors raise `pycsghub.errors.RequestError`.
 
 ```python
 from pycsghub import get_last_commit, list_repo_files, read_repo_file
@@ -289,5 +289,5 @@ repo.read_repo_file("data/train.jsonl")
 repo.get_last_commit()
 ```
 
-All three functions accept `endpoint=` and `token=`; when omitted they use the same endpoint/token resolution as the rest of the SDK. `Repository` methods can override the default `branch_name` with `revision=`.
+All three functions accept `endpoint=` and `token=`; when omitted they use the same endpoint/token resolution as the rest of the SDK. `Repository` methods can override the default `branch_name` with `revision=`, and `upload_path` is optional when constructing a `Repository` only for browsing.
 

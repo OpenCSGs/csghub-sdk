@@ -112,6 +112,23 @@ def test_list_repo_files_payload_parsing_and_envelope_unwrap():
     ]
 
 
+def test_list_repo_files_filters_non_mapping_entries():
+    payload = {
+        "msg": "OK",
+        "data": [
+            {"path": "a.txt", "size": 1, "type": "file"},
+            "unexpected",
+            None,
+        ],
+    }
+    with mock.patch(
+        "pycsghub.repo_files.requests.get",
+        return_value=FakeResponse(200, payload),
+    ):
+        files = list_repo_files("ns/name", endpoint="https://hub.example.com")
+    assert files == [FileInfo(path="a.txt", size=1, type="file")]
+
+
 def test_list_repo_files_accepts_direct_list_payload():
     payload = [{"path": "a.txt", "size": 1, "type": "file"}]
     with mock.patch(
@@ -120,6 +137,15 @@ def test_list_repo_files_accepts_direct_list_payload():
     ):
         files = list_repo_files("ns/name", endpoint="https://hub.example.com")
     assert files == [FileInfo(path="a.txt", size=1, type="file")]
+
+
+def test_list_repo_files_raises_when_response_missing_data_field():
+    response = FakeResponse(200, {"msg": "OK"})
+    with mock.patch("pycsghub.repo_files.requests.get", return_value=response), pytest.raises(
+        RequestError
+    ) as error:
+        list_repo_files("ns/name", endpoint="https://hub.example.com")
+    assert "missing 'data' field" in str(error.value)
 
 
 def test_dataset_token_header_is_sent():
@@ -138,7 +164,7 @@ def test_dataset_token_header_is_sent():
 
 
 def test_read_repo_file_returns_bytes_and_escapes_path():
-    response = FakeResponse(200, {"msg": "OK", "data": "hello\n世界"})
+    response = FakeResponse(200, content="hello\n世界".encode())
     with mock.patch("pycsghub.repo_files.requests.get", return_value=response) as get:
         content = read_repo_file(
             "ns/name",
@@ -152,7 +178,7 @@ def test_read_repo_file_returns_bytes_and_escapes_path():
     assert content.decode("utf-8") == "hello\n世界"
     args, kwargs = get.call_args
     assert args[0] == (
-        "https://hub.example.com/api/v1/models/ns/name/raw/"
+        "https://hub.example.com/api/v1/models/ns/name/resolve/"
         "dir/my%20file%231%3F.json"
     )
     assert kwargs["params"] == {"ref": "v1"}
@@ -160,18 +186,39 @@ def test_read_repo_file_returns_bytes_and_escapes_path():
     assert kwargs["timeout"] == 30
 
 
-def test_read_repo_file_returns_non_json_binary_response():
+def test_read_repo_file_returns_binary_content_unchanged():
     raw_bytes = b"\x00\x01hello\xff"
     with mock.patch(
         "pycsghub.repo_files.requests.get",
         return_value=FakeResponse(200, content=raw_bytes),
-    ):
+    ) as get:
         content = read_repo_file("ns/name", "file.bin", endpoint="https://hub.example.com")
+    assert content == raw_bytes
+    args, _ = get.call_args
+    assert args[0] == "https://hub.example.com/api/v1/models/ns/name/resolve/file.bin"
+
+
+def test_read_repo_file_does_not_unwrap_json_file_content():
+    raw_bytes = b'{"data": {"a": 1}}'
+    with mock.patch(
+        "pycsghub.repo_files.requests.get",
+        return_value=FakeResponse(200, content=raw_bytes),
+    ):
+        content = read_repo_file("ns/name", "data.json", endpoint="https://hub.example.com")
     assert content == raw_bytes
 
 
+def test_read_repo_file_empty_file_returns_empty_bytes():
+    with mock.patch(
+        "pycsghub.repo_files.requests.get",
+        return_value=FakeResponse(200, content=b""),
+    ):
+        content = read_repo_file("ns/name", "empty.txt", endpoint="https://hub.example.com")
+    assert content == b""
+
+
 def test_read_repo_file_dataset_sends_token_header():
-    response = FakeResponse(200, {"msg": "OK", "data": "dataset text"})
+    response = FakeResponse(200, content=b"dataset text")
     with mock.patch("pycsghub.repo_files.requests.get", return_value=response) as get:
         content = read_repo_file(
             "ns/ds",
@@ -183,7 +230,7 @@ def test_read_repo_file_dataset_sends_token_header():
 
     assert content == b"dataset text"
     args, kwargs = get.call_args
-    assert args[0] == "https://hub.example.com/api/v1/datasets/ns/ds/raw/README.md"
+    assert args[0] == "https://hub.example.com/api/v1/datasets/ns/ds/resolve/README.md"
     assert kwargs["headers"]["authorization"] == "Bearer dataset-token"
 
 
@@ -247,6 +294,24 @@ def test_get_last_commit_falls_back_to_committer_fields():
     )
 
 
+def test_get_last_commit_raises_when_commit_is_empty():
+    payload = {
+        "msg": "OK",
+        "data": {
+            "id": "",
+            "message": "",
+            "author_name": "",
+            "authored_date": "",
+        },
+    }
+    with mock.patch(
+        "pycsghub.repo_files.requests.get",
+        return_value=FakeResponse(200, payload),
+    ), pytest.raises(RequestError) as error:
+        get_last_commit("ns/name", revision="nope", endpoint="https://hub.example.com")
+    assert "No commit found for revision 'nope'" in str(error.value)
+
+
 @pytest.mark.parametrize("status_code", [401, 403, 404, 500])
 def test_error_mapping_for_all_apis(status_code):
     expected = AuthenticationError if status_code in (401, 403) else RequestError
@@ -276,7 +341,7 @@ def test_dataset_authentication_error_mentions_login_hint():
             repo_type="dataset",
             endpoint="https://hub.example.com",
         )
-    assert "Dataset tree and raw endpoints require login" in str(error.value)
+    assert "Dataset tree and file endpoints require login" in str(error.value)
 
 
 def test_invalid_repo_type_and_missing_path_raise_value_error():

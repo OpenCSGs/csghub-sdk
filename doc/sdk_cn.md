@@ -256,13 +256,13 @@ delete_access_token(token_id, token=token, endpoint=endpoint)
 
 ### 不下载快照浏览仓库文件
 
-`pycsghub.repo_files`（也可直接从 `pycsghub` 导入）提供只读的仓库文件浏览接口，底层调用 CSGHub 服务端的 `tree`、`raw` 和 `last_commit` 端点，不会写入本地缓存。支持全部仓库类型：`model`、`dataset`、`space`、`code`、`mcp`、`skill`。
+`pycsghub.repo_files`（也可直接从 `pycsghub` 导入）提供只读的仓库文件浏览接口，底层调用 CSGHub 服务端的 `tree`、`resolve` 和 `last_commit` 端点，不会写入本地缓存。支持全部仓库类型：`model`、`dataset`、`space`、`code`、`mcp`、`skill`。
 
 - `list_repo_files(repo_id, repo_type="model", revision=None, path=None, endpoint=None, token=None)` 返回 `list[FileInfo]`，每项包含 `path`、`size`、`type` 字段。
-- `read_repo_file(repo_id, path_in_repo, repo_type="model", revision=None, endpoint=None, token=None)` 返回原始 `bytes`，文本文件可直接通过 `.decode("utf-8")` 解码。
-- `get_last_commit(repo_id, repo_type="model", revision=None, endpoint=None, token=None)` 返回 `CommitInfo`，包含 `id`、`message`、`author`、`time` 字段。
+- `read_repo_file(repo_id, path_in_repo, repo_type="model", revision=None, endpoint=None, token=None)` 返回原始 `bytes`，文本文件可直接通过 `.decode("utf-8")` 解码，LFS 和二进制文件也会返回真实内容。
+- `get_last_commit(repo_id, repo_type="model", revision=None, endpoint=None, token=None)` 返回 `CommitInfo`，包含 `id`、`message`、`author`、`time` 字段。revision 不存在时会抛出 `pycsghub.errors.RequestError`。
 
-`revision` 对应服务端的 `ref` 查询参数（分支、标签或提交）；不传时使用服务端默认分支。数据集的 `tree` 和 `raw` 端点需要登录，请传入 token 或设置 `CSGHUB_TOKEN` / token 文件。HTTP 401/403 会抛出 `pycsghub.errors.AuthenticationError`，其他 HTTP 错误抛出 `pycsghub.errors.RequestError`。
+`revision` 对应服务端的 `ref` 查询参数（分支、标签或提交）；不传时使用服务端默认分支。数据集的 `tree` 和文件内容（`resolve`）端点需要登录，请传入 token 或设置 `CSGHUB_TOKEN` / token 文件。HTTP 401/403 会抛出 `pycsghub.errors.AuthenticationError`，其他 HTTP 错误抛出 `pycsghub.errors.RequestError`。
 
 ```python
 from pycsghub import get_last_commit, list_repo_files, read_repo_file
@@ -291,4 +291,4 @@ repo.read_repo_file("data/train.jsonl")
 repo.get_last_commit()
 ```
 
-三个函数都支持 `endpoint=` 和 `token=` 参数；不传时与其他 SDK 接口使用相同的解析规则。`Repository` 的同名方法可通过 `revision=` 覆盖默认的 `branch_name`。
+三个函数都支持 `endpoint=` 和 `token=` 参数；不传时与其他 SDK 接口使用相同的解析规则。`Repository` 的同名方法可通过 `revision=` 覆盖默认的 `branch_name`；仅用于浏览时，构造 `Repository` 可以不传 `upload_path`。

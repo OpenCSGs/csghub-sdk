@@ -3,17 +3,16 @@
 Server endpoints (see starhub-server ``api/router/api.go``)::
 
     GET /api/v1/{type}s/:namespace/:name/tree?path=&ref=
-    GET /api/v1/{type}s/:namespace/:name/raw/*file_path?ref=
+    GET /api/v1/{type}s/:namespace/:name/resolve/*file_path?ref=
     GET /api/v1/{type}s/:namespace/:name/last_commit?ref=
 
 Models, spaces, codes, mcps and skills allow anonymous reads for public
-repositories. Dataset tree/raw endpoints require login, so pass a token or
-set ``CSGHUB_TOKEN`` / the token file for dataset repositories.
+repositories. Dataset tree and file endpoints require login, so pass a token
+or set ``CSGHUB_TOKEN`` / the token file for dataset repositories.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -176,7 +175,7 @@ def read_repo_file(
         repo_type=normalized_type,
         namespace=namespace,
         name=name,
-        suffix=f"/raw/{file_path}",
+        suffix=f"/resolve/{file_path}",
     )
     params: dict[str, str] = {}
     if revision:
@@ -187,21 +186,6 @@ def read_repo_file(
         token=token,
         repo_type=normalized_type,
     )
-    try:
-        payload = response.json()
-    except ValueError:
-        return response.content
-    if isinstance(payload, dict) and "data" in payload:
-        data = payload.get("data")
-        if data is None:
-            return b""
-        if isinstance(data, bytes):
-            return data
-        if isinstance(data, str):
-            return data.encode("utf-8")
-        return json.dumps(data).encode("utf-8")
-    if isinstance(payload, str):
-        return payload.encode("utf-8")
     return response.content
 
 
@@ -245,7 +229,12 @@ def get_last_commit(
     )
     if not isinstance(data, Mapping):
         raise RequestError(f"Unexpected last_commit response from GET {url}: {data!r}")
-    return CommitInfo.from_payload(data)
+    commit = CommitInfo.from_payload(data)
+    if not commit.id:
+        raise RequestError(
+            f"No commit found for revision {revision!r} from GET {url}: {data!r}"
+        )
+    return commit
 
 
 def _normalize_repo_type(repo_type: str | None) -> str:
@@ -294,10 +283,10 @@ def _request_json(
         payload = response.json()
     except ValueError:
         raise RequestError(f"Invalid JSON response from GET {url}: {response.text[:500]}")
-    if isinstance(payload, dict) and "data" in payload:
-        return payload.get("data")
-    if isinstance(payload, dict) and payload.get("msg") and "data" not in payload:
-        return None
+    if isinstance(payload, dict):
+        if "data" in payload:
+            return payload.get("data")
+        raise RequestError(f"Unexpected response from GET {url}: missing 'data' field: {payload!r}")
     return payload
 
 
@@ -318,7 +307,7 @@ def _get_response(
     )
     if response.status_code in (401, 403):
         if repo_type == REPO_TYPE_DATASET:
-            auth_hint = " Dataset tree and raw endpoints require login; pass a valid token."
+            auth_hint = " Dataset tree and file endpoints require login; pass a valid token."
         else:
             auth_hint = " The CSGHUB token is missing, invalid, or lacks permission."
         raise AuthenticationError(

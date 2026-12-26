@@ -110,7 +110,7 @@ csghub-cli ls OpenCSG/csg-wukong-1B
 csghub-cli ls OpenCSG/csg-wukong-1B -r main --path configs
 csghub-cli ls OpenCSG/csg-wukong-1B --json
 
-# dataset tree/raw requires a token
+# dataset tree/file endpoints require a token
 csghub-cli ls OpenCSG/GitLab-DataSets-V1 -t dataset -k YOUR_TOKEN
 
 # print a repository file to stdout (raw bytes; safe to redirect)
@@ -134,7 +134,7 @@ csghub-cli download wanghh2000/data-refine2 -t dataset
 ```
 
 Notes: 
-- `csghub-cli ls` and `csghub-cli cat` browse repository files without downloading the full snapshot. Both accept `-t` / `--repo-type`, `-r` / `--revision`, `-e` / `--endpoint` and `-k` / `--token`; `ls` also accepts `--path` and `--json`. `cat` writes raw bytes to stdout (binary safe) and prints errors to stderr with exit code 1. Dataset `ls`/`cat` calls require a valid token because the server's dataset tree/raw endpoints require login.
+- `csghub-cli ls` and `csghub-cli cat` browse repository files without downloading the full snapshot. Both accept `-t` / `--repo-type`, `-r` / `--revision`, `-e` / `--endpoint` and `-k` / `--token`; `ls` also accepts `--path` and `--json`. `cat` writes raw bytes to stdout (binary safe) and prints errors to stderr with exit code 1. Dataset `ls`/`cat` calls require a valid token because the server's dataset tree and file-content (`resolve`) endpoints require login.
 - `csghub-cli whoami` and the `csghub-cli tokens` subcommands use the same token resolution as the rest of the CLI (`-k` / `--token`, then `CSGHUB_TOKEN`, then the token file). Token operations resolve the account name with `whoami()` unless `-u` / `--username` is provided.
 - `csghub-cli tokens create` and `csghub-cli tokens refresh` print the full secret to stdout exactly once; save it immediately. `revoke` is an alias of `delete`.
 - `csghub-cli upload` will create repo and its branch if they do not exist. The default branch is `main`. If you want to upload to a specific branch, you can use the `--revision` option. If the branch does not exist, it will be created. If the branch already exists, the files will be uploaded to that branch. 

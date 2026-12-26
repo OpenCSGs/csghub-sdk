@@ -110,7 +110,7 @@ csghub-cli ls OpenCSG/csg-wukong-1B
 csghub-cli ls OpenCSG/csg-wukong-1B -r main --path configs
 csghub-cli ls OpenCSG/csg-wukong-1B --json
 
-# 数据集的 tree/raw 接口需要 token
+# 数据集的 tree/文件内容接口需要 token
 csghub-cli ls OpenCSG/GitLab-DataSets-V1 -t dataset -k YOUR_TOKEN
 
 # 将仓库文件原始内容输出到标准输出（二进制安全，可重定向）
@@ -135,7 +135,7 @@ csghub-cli download wanghh2000/data-refine2 -t dataset
 ```
 
 注意：
-- `csghub-cli ls` 与 `csghub-cli cat` 用于不下载完整快照浏览仓库文件。两者都支持 `-t` / `--repo-type`、`-r` / `--revision`、`-e` / `--endpoint`、`-k` / `--token`；`ls` 还支持 `--path` 与 `--json`。`cat` 将原始字节写入标准输出（二进制安全），出错时把错误信息写入标准错误并以退出码 1 结束。数据集的 `ls`/`cat` 需要传入有效 token，因为服务端的 dataset tree/raw 接口要求登录。
+- `csghub-cli ls` 与 `csghub-cli cat` 用于不下载完整快照浏览仓库文件。两者都支持 `-t` / `--repo-type`、`-r` / `--revision`、`-e` / `--endpoint`、`-k` / `--token`；`ls` 还支持 `--path` 与 `--json`。`cat` 将原始字节写入标准输出（二进制安全），出错时把错误信息写入标准错误并以退出码 1 结束。数据集的 `ls`/`cat` 需要传入有效 token，因为服务端的 dataset tree 和文件内容（`resolve`）接口要求登录。
 - `csghub-cli whoami` 与 `csghub-cli tokens` 子命令使用与其他命令一致的 token 解析顺序（`-k` / `--token`，其次 `CSGHUB_TOKEN`，最后 token 文件）。令牌操作默认通过 `whoami()` 解析账号名，也可用 `-u` / `--username` 显式指定。
 - `csghub-cli tokens create` 与 `csghub-cli tokens refresh` 仅在标准输出打印一次完整 secret，请立即保存；`revoke` 是 `delete` 的别名。
 - `csghub-cli upload` 将在仓库和分支不存在时创建它们。默认分支为main。如果您想上传到特定分支，可以使用 --revision 选项。如果该分支不存在，将会被创建。如果分支已存在，文件将上传到该分支。
