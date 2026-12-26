@@ -20,6 +20,11 @@ from pycsghub.utils import (build_csg_headers,
                             get_endpoint,
                             get_repo_url_prefix,
                             get_repo_git_prefix)
+from pycsghub.repo_files import (CommitInfo,
+                                 FileInfo,
+                                 get_last_commit,
+                                 list_repo_files,
+                                 read_repo_file)
 from pycsghub.upload_large_folder.path import filter_repo_objects
 import logging
 
@@ -37,7 +42,7 @@ class Repository:
     def __init__(
         self,
         repo_id: str,
-        upload_path: str,
+        upload_path: str = "",
         path_in_repo: Optional[str] = "",
         branch_name: Optional[str] = "main",
         work_dir: Optional[str] = "/tmp/csg",
@@ -96,6 +101,43 @@ class Repository:
 
     def get_url_prefix(self):
         return get_repo_url_prefix(repo_type=self.repo_type)
+
+    def list_repo_files(
+        self,
+        revision: Optional[str] = None,
+        path: Optional[str] = None,
+    ) -> List[FileInfo]:
+        return list_repo_files(
+            self.repo_id,
+            repo_type=self.repo_type,
+            revision=revision or self.branch_name,
+            path=path,
+            endpoint=self.endpoint,
+            token=self.token,
+        )
+
+    def read_repo_file(
+        self,
+        path_in_repo: str,
+        revision: Optional[str] = None,
+    ) -> bytes:
+        return read_repo_file(
+            self.repo_id,
+            path_in_repo,
+            repo_type=self.repo_type,
+            revision=revision or self.branch_name,
+            endpoint=self.endpoint,
+            token=self.token,
+        )
+
+    def get_last_commit(self, revision: Optional[str] = None) -> CommitInfo:
+        return get_last_commit(
+            self.repo_id,
+            repo_type=self.repo_type,
+            revision=revision or self.branch_name,
+            endpoint=self.endpoint,
+            token=self.token,
+        )
     
     def upload(self) -> None:
         if not os.path.exists(self.upload_path):
