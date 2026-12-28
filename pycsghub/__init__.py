@@ -74,11 +74,23 @@ from pycsghub.account import (  # noqa: E402  (after the datetime patch)
     update_access_token,
     whoami,
 )
+from pycsghub.repo_files import (
+    CommitInfo,
+    FileInfo,
+    get_last_commit,
+    list_repo_files,
+    read_repo_file,
+)
 
 __all__ = [
+    "CommitInfo",
+    "FileInfo",
     "create_access_token",
     "delete_access_token",
+    "get_last_commit",
     "list_access_tokens",
+    "list_repo_files",
+    "read_repo_file",
     "refresh_access_token",
     "set_access_token_status",
     "update_access_token",

@@ -13,7 +13,7 @@ from huggingface_hub.utils import disable_progress_bars, enable_progress_bars
 from typing_extensions import Annotated
 
 from pycsghub.cmd import account as account_cmd
-from pycsghub.cmd import finetune, inference, sandbox, system
+from pycsghub.cmd import finetune, inference, repo_files as repo_files_cmd, sandbox, system
 from pycsghub.cmd.repo_types import RepoType
 from pycsghub.constants import DEFAULT_CSGHUB_DOMAIN, DEFAULT_REVISION, REPO_SOURCE_CSG
 from pycsghub.api_client import get_csghub_api
@@ -40,7 +40,10 @@ OPTIONS = {
         help="Local path to the file to upload. Defaults to the relative path of the file of repo of OpenCSG Hub."),
     "pathInRepo"        : typer.Argument(
         help="Path of the folder in the repo. Defaults to the relative path of the file or folder."),
+    "repoPath"          : typer.Option("--path", help="Directory path inside the repo to list. Defaults to the repo root."),
+    "repoFilePath"      : typer.Argument(help="Path of the file in the repo."),
     "repoType"          : typer.Option("-t", "--repo-type", help="Specify the repository type."),
+    "json_output"       : typer.Option("--json", help="Print output as JSON."),
     "revision"          : typer.Option("-r", "--revision",
                                        help="An optional Git revision id which can be a branch name"),
     "cache_dir"         : typer.Option("-cd", "--cache-dir",
@@ -353,6 +356,44 @@ def whoami(
     endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
 ):
     account_cmd.whoami(token=token, endpoint=endpoint)
+
+@app.command(name="ls", help="List repository files without downloading the full snapshot.", no_args_is_help=True)
+def ls(
+    repo_id: Annotated[str, OPTIONS["repoID"]],
+    repo_type: Annotated[RepoType, OPTIONS["repoType"]] = RepoType.MODEL,
+    revision: Annotated[Optional[str], OPTIONS["revision"]] = None,
+    path: Annotated[Optional[str], OPTIONS["repoPath"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+    json_output: Annotated[bool, OPTIONS["json_output"]] = False,
+):
+    repo_files_cmd.ls(
+        repo_id=repo_id,
+        repo_type=repo_type.value,
+        revision=revision,
+        path=path,
+        endpoint=endpoint,
+        token=token,
+        json_output=json_output,
+    )
+
+@app.command(name="cat", help="Print a repository file to stdout without downloading the full snapshot.", no_args_is_help=True)
+def cat(
+    repo_id: Annotated[str, OPTIONS["repoID"]],
+    path_in_repo: Annotated[str, OPTIONS["repoFilePath"]],
+    repo_type: Annotated[RepoType, OPTIONS["repoType"]] = RepoType.MODEL,
+    revision: Annotated[Optional[str], OPTIONS["revision"]] = None,
+    endpoint: Annotated[Optional[str], OPTIONS["endpoint"]] = DEFAULT_CSGHUB_DOMAIN,
+    token: Annotated[Optional[str], OPTIONS["token"]] = None,
+):
+    repo_files_cmd.cat(
+        repo_id=repo_id,
+        path_in_repo=path_in_repo,
+        repo_type=repo_type.value,
+        revision=revision,
+        endpoint=endpoint,
+        token=token,
+    )
 
 tokens_app = typer.Typer(
     no_args_is_help=True,
